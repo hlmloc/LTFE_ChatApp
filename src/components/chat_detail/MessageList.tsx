@@ -50,7 +50,12 @@ function closeMessageActions(button: HTMLButtonElement) {
     details.querySelector("summary")?.focus();
 }
 
-export default function MessageList({searchOpen, searchQuery, onSearchChange, onCloseSearch, peerName,
+export default function MessageList({
+                                        searchOpen,
+                                        searchQuery,
+                                        onSearchChange,
+                                        onCloseSearch,
+                                        peerName,
                                         onEdit,
                                         onReply,
                                         onRecall,
@@ -202,7 +207,14 @@ export default function MessageList({searchOpen, searchQuery, onSearchChange, on
                         {loading ? <p>Đang tải tin nhắn...</p> : error ? <p>{error}</p> : items.length === 0 ? (
                             <p>Chưa có tin nhắn nào.</p>
                         ) : items.map(({ message, key }, index) => {
+                            const prevMsg = items[index - 1]?.message;
+                            const nextMsg = items[index + 1]?.message;
+
                             const isMine = message.name === currentUsername;
+                            const isGroup = message.type === 1 || !peerName;
+                            const isFirstInGroup = !prevMsg || prevMsg.name !== message.name || Boolean(message.replyTo);
+                            const isLastInGroup = !nextMsg || nextMsg.name !== message.name || Boolean(nextMsg.replyTo);
+
                             const canManageMessage = isMine && Boolean(message.messageId);
                             const canEdit = isMine &&
                                 !message.attachment &&
@@ -220,7 +232,7 @@ export default function MessageList({searchOpen, searchQuery, onSearchChange, on
                                     key={key}
                                     data-read-index={peerName && message.name === peerName && message.to === currentUsername && getEditTargetId(message) ? index : undefined}
                                     ref={active ? activeRef : undefined}
-                                    className={`message-item ${side}${matched ? " message-item--matched" : ""}${active ? " message-item--active-match" : ""}`}
+                                    className={`message-item ${side}${!isLastInGroup ? " message-item--grouped" : ""}${matched ? " message-item--matched" : ""}${active ? " message-item--active-match" : ""}`}
                                 >
                                     {message.replyTo && (
                                         <div className="message-reply">
@@ -232,8 +244,14 @@ export default function MessageList({searchOpen, searchQuery, onSearchChange, on
                                         <MessageBubble
                                             text={message.mes}
                                             isMine={isMine}
+                                            senderName={message.name}
+                                            createdAt={message.createAt}
+                                            isGroup={isGroup}
+                                            isFirstInGroup={isFirstInGroup}
+                                            isLastInGroup={isLastInGroup}
                                             attachment={message.attachment}
                                             recalled={message.recalled}
+                                            edited={Boolean(message.edited && !message.recalled)}
                                         />
 
                                         {!message.recalled && (
@@ -311,11 +329,6 @@ export default function MessageList({searchOpen, searchQuery, onSearchChange, on
                                         )}
                                     </div>
 
-                                    {message.edited && (
-                                        <small className="message-item__edited">
-                                            Đã chỉnh sửa
-                                        </small>
-                                    )}
                                     {message === seenMessage && readerInitials && (
                                         <span
                                             className="message-item__seen"
