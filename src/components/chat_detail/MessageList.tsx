@@ -42,14 +42,6 @@ function isNearBottom(list: HTMLDivElement) {
     return list.scrollHeight - list.scrollTop - list.clientHeight <= 80;
 }
 
-function closeMessageActions(button: HTMLButtonElement) {
-    const details = button.closest("details");
-    if (!details) return;
-
-    details.open = false;
-    details.querySelector("summary")?.focus();
-}
-
 export default function MessageList({
                                         searchOpen,
                                         searchQuery,
@@ -86,12 +78,14 @@ export default function MessageList({
     const results = useMemo(() => query ? items.filter(({ message }) => matchesMessage(message, query)) : [], [items, query]);
     const resultKeys = useMemo(() => new Set(results.map(({ key }) => key)), [results]);
     const [selectedKey, setSelectedKey] = useState<string>();
+    const [openActionKey, setOpenActionKey] = useState<string | null>(null);
     const selectedIndex = results.findIndex(({ key }) => key === selectedKey);
     const activeIndex = selectedIndex >= 0 ? selectedIndex : results.length - 1;
     const activeKey = results[activeIndex]?.key;
     const listRef = useRef<HTMLDivElement>(null);
     const activeRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
+    const openActionsRef = useRef<HTMLDivElement>(null);
     const followLatest = useRef(true);
     const [showLatest, setShowLatest] = useState(false);
 
@@ -129,6 +123,67 @@ export default function MessageList({
         observer.observe(content);
         return () => observer.disconnect();
     }, [syncScroll]);
+
+    useEffect(() => {
+        if (!openActionKey) return;
+
+        const handlePointerDown = (event: PointerEvent) => {
+            if (
+                event.target instanceof Node &&
+                !openActionsRef.current?.contains(event.target)
+            ) {
+                setOpenActionKey(null);
+            }
+        };
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setOpenActionKey(null);
+            }
+        };
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [openActionKey]);
+
+    useLayoutEffect(() => {
+        const container = openActionsRef.current;
+        const list = listRef.current;
+        if (!openActionKey || !container || !list) return;
+
+        const trigger = container.querySelector<HTMLButtonElement>(".message-actions__trigger");
+        const panel = container.querySelector<HTMLElement>(".message-actions__panel");
+        if (!trigger || !panel) return;
+
+        delete container.dataset.placement;
+        delete container.dataset.align;
+
+        const listRect = list.getBoundingClientRect();
+        const triggerRect = trigger.getBoundingClientRect();
+        const panelRect = panel.getBoundingClientRect();
+        const isMine = container.closest(".message-item")?.classList.contains("mine") ?? false;
+
+        const fitsSide = isMine
+            ? triggerRect.left - panelRect.width - 6 >= listRect.left + 8
+            : triggerRect.right + panelRect.width + 6 <= listRect.right - 8;
+
+        if (!fitsSide) {
+            container.dataset.align = "edge";
+        }
+
+        const spaceBelow = listRect.bottom - (fitsSide ? triggerRect.top : triggerRect.bottom) - 8;
+        const spaceAbove = (fitsSide ? triggerRect.bottom : triggerRect.top) - listRect.top - 8;
+
+        if (spaceBelow < panelRect.height && spaceAbove > spaceBelow) {
+            container.dataset.placement = "up";
+        }
+
+        panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, [openActionKey]);
 
     function handleScroll() {
         const list = listRef.current;
@@ -226,6 +281,7 @@ export default function MessageList({
                             const side = isMine ? "mine" : "other";
                             const matched = resultKeys.has(key);
                             const active = key === activeKey;
+                            const menuOpen = openActionKey === key;
 
                             return (
                                 <div
@@ -255,77 +311,76 @@ export default function MessageList({
                                         />
 
                                         {!message.recalled && (
-                                            <details
-                                                className="message-actions"
-                                                name="message-actions"
-                                                onBlur={event => {
-                                                    const details = event.currentTarget;
-
-                                                    if (!details.contains(event.relatedTarget)) {
-                                                        details.open = false;
-                                                    }
-                                                }}
-                                                onKeyDown={event => {
-                                                    const details = event.currentTarget;
-                                                    if (event.key !== "Escape" || !details.open) return;
-
-                                                    details.open = false;
-                                                    details.querySelector("summary")?.focus();
-                                                }}
+                                            <div
+                                                ref={menuOpen ? openActionsRef : undefined}
+                                                className={`message-actions${menuOpen ? " message-actions--open" : ""}`}
                                             >
-                                                <summary aria-label="Thao tác với tin nhắn">
+                                                <button
+                                                    type="button"
+                                                    className="message-actions__trigger"
+                                                    aria-label="Thao tác với tin nhắn"
+                                                    aria-haspopup="menu"
+                                                    aria-expanded={menuOpen}
+                                                    onClick={() => setOpenActionKey(current => current === key ? null : key)}
+                                                >
                                                     <MoreHorizontal size={18} aria-hidden="true" />
-                                                </summary>
+                                                </button>
 
-                                                <div className="message-actions__panel">
-                                                    <button
-                                                        type="button"
-                                                        onClick={event => {
-                                                            closeMessageActions(event.currentTarget);
-                                                            onReply(message);
-                                                        }}
-                                                    >
-                                                        Trả lời
-                                                    </button>
-
-                                                    {canCopy && (
+                                                {menuOpen && (
+                                                    <div className="message-actions__panel" role="menu">
                                                         <button
                                                             type="button"
-                                                            onClick={event => {
-                                                                void copy(message.mes);
-                                                                closeMessageActions(event.currentTarget);
+                                                            role="menuitem"
+                                                            onClick={() => {
+                                                                setOpenActionKey(null);
+                                                                onReply(message);
                                                             }}
                                                         >
-                                                            Sao chép
+                                                            Trả lời
                                                         </button>
-                                                    )}
 
-                                                    {canEdit && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={event => {
-                                                                closeMessageActions(event.currentTarget);
-                                                                onEdit(message);
-                                                            }}
-                                                        >
-                                                            Chỉnh sửa
-                                                        </button>
-                                                    )}
+                                                        {canCopy && (
+                                                            <button
+                                                                type="button"
+                                                                role="menuitem"
+                                                                onClick={() => {
+                                                                    setOpenActionKey(null);
+                                                                    void copy(message.mes);
+                                                                }}
+                                                            >
+                                                                Sao chép
+                                                            </button>
+                                                        )}
 
-                                                    {canManageMessage && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={event => {
-                                                                closeMessageActions(event.currentTarget);
-                                                                onRecall(message);
-                                                            }}
-                                                        >
-                                                            Gỡ tin nhắn
-                                                        </button>
-                                                    )}
-                                                    {sentAt && <span className="message-actions__time">{sentAt}</span>}
-                                                </div>
-                                            </details>
+                                                        {canEdit && (
+                                                            <button
+                                                                type="button"
+                                                                role="menuitem"
+                                                                onClick={() => {
+                                                                    setOpenActionKey(null);
+                                                                    onEdit(message);
+                                                                }}
+                                                            >
+                                                                Chỉnh sửa
+                                                            </button>
+                                                        )}
+
+                                                        {canManageMessage && (
+                                                            <button
+                                                                type="button"
+                                                                role="menuitem"
+                                                                onClick={() => {
+                                                                    setOpenActionKey(null);
+                                                                    onRecall(message);
+                                                                }}
+                                                            >
+                                                                Gỡ tin nhắn
+                                                            </button>
+                                                        )}
+                                                        {sentAt && <span className="message-actions__time">{sentAt}</span>}
+                                                    </div>
+                                                )}
+                                            </div>
                                         )}
                                     </div>
 

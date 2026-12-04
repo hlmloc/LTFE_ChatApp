@@ -63,8 +63,13 @@
 }
 
 .message-item {
+    position: relative;
     flex-shrink: 0;
     margin-bottom: 14px;
+}
+
+.message-item:has(.message-actions--open) {
+    z-index: 20;
 }
 
 .message-item--grouped {
@@ -107,57 +112,88 @@
 }
 
 .message-actions {
+    position: relative;
     flex-shrink: 0;
 }
 
-.message-actions summary {
+.message-actions__trigger {
     display: grid;
     place-items: center;
     width: 32px;
     height: 32px;
+    border: 0;
     border-radius: 50%;
-    list-style: none;
+    background: transparent;
     color: #4b5563;
     cursor: pointer;
 }
 
-.message-item.mine .message-actions summary {
+.message-item.mine .message-actions__trigger {
     margin-inline-start: auto;
 }
 
-.message-actions summary::-webkit-details-marker {
-    display: none;
-}
-
-.message-actions summary:hover,
-.message-actions summary:focus-visible,
-.message-actions[open] summary {
+.message-actions__trigger:hover,
+.message-actions__trigger:focus-visible,
+.message-actions--open .message-actions__trigger {
     background: #f0f2f5;
     color: #354fcc;
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .message-actions:not([open]) > summary {
+    .message-actions:not(.message-actions--open) .message-actions__trigger {
         opacity: 0;
         transition: opacity 120ms ease;
     }
 
-    .message-item__line:hover .message-actions > summary,
-    .message-actions:focus-within > summary,
-    .message-actions[open] > summary {
+    .message-item__line:hover .message-actions__trigger,
+    .message-actions:focus-within .message-actions__trigger,
+    .message-actions--open .message-actions__trigger {
         opacity: 1;
     }
 }
 
+/* Mở lệch ngang sang khoảng trống để không che nút ... của tin trên/dưới */
 .message-actions__panel {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 6px);
+    z-index: 20;
     display: grid;
-    margin-top: 4px;
-    min-width: 140px;
+    min-width: 148px;
     padding: 4px;
     border: 1px solid #34373b;
     border-radius: 10px;
     background: #242628;
-    box-shadow: 0 4px 12px #11182714;
+    box-shadow: 0 8px 20px rgba(17, 24, 39, 0.22);
+}
+
+.message-item.mine .message-actions__panel {
+    left: auto;
+    right: calc(100% + 6px);
+}
+
+/* Lật lên trên khi tin nhắn nằm sát đáy khung chat */
+.message-actions[data-placement="up"] .message-actions__panel {
+    top: auto;
+    bottom: 0;
+}
+
+/* Fallback khi tin nhắn quá dài không đủ chỗ mở ngang */
+.message-actions[data-align="edge"] .message-actions__panel {
+    left: 0;
+    right: auto;
+    top: calc(100% + 4px);
+    bottom: auto;
+}
+
+.message-item.mine .message-actions[data-align="edge"] .message-actions__panel {
+    left: auto;
+    right: 0;
+}
+
+.message-actions[data-align="edge"][data-placement="up"] .message-actions__panel {
+    top: auto;
+    bottom: calc(100% + 4px);
 }
 
 .message-actions__panel button {
