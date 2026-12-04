@@ -13,6 +13,7 @@ import { roomService } from "../services/RoomService";
 import type { RootState } from "../store/Store";
 import type { ChatFilter, Conversation } from "../types/chat";
 import ChatDetail from "./ChatDetail";
+import { useConversationPreviews } from "../hooks/useConversationPreviews";
 import "./ChatsPage.css";
 
 const chatActions = {
@@ -28,7 +29,7 @@ function normalizeText(text: string) {
     return text.toLocaleLowerCase("vi").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 }
 
-function toConversation(item: ChatListItem): Conversation {
+function toConversation(item: ChatListItem, preview?: string): Conversation {
     const group = item.type === 1;
     return {
         id: `${item.type}:${item.name}`,
@@ -36,7 +37,7 @@ function toConversation(item: ChatListItem): Conversation {
         initials: item.name.slice(0, 2).toUpperCase(),
         tone: group ? "violet" : "blue",
         type: group ? "group" : "direct",
-        preview: group ? "Nhóm chat" : "Trò chuyện cá nhân",
+        preview: preview ?? (group ? "Nhóm chat" : "Trò chuyện cá nhân"),
         time: item.actionTime.slice(5, 16),
         messageKind: "text",
         unreadCount: 0,
@@ -106,7 +107,22 @@ export default function ChatsPage() {
         if (!joined) chats.delete(id);
         else if (!chats.has(id)) chats.set(id, { name: roomName, type: 1, actionTime: "" });
     }
-    const all = Array.from(chats.values(), toConversation);
+    const previews = useConversationPreviews(username, connected, list.items);
+
+    for (const id of previews.keys()) {
+        if (chats.has(id)) continue;
+
+        const type = id.startsWith("1:") ? 1 : 0;
+        const name = id.slice(2);
+
+        if (type === 1 && roomChanges.get(name) === false) continue;
+
+        chats.set(id, { name, type, actionTime: "" });
+    }
+
+    const all = Array.from(chats, ([id, item]) =>
+        toConversation(item, previews.get(id))
+    );
     const directCount = all.filter(chat => chat.type === "direct").length;
     const keyword = normalizeText(search.trim());
     const visible = all.filter(chat =>
