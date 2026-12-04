@@ -116,3 +116,43 @@
     .video-call { padding: 14px; }
     .video-call__stage { min-height: 200px; }
 }
+
+.video-call__preview {
+    display: block;
+    width: 100%;
+    max-height: 320px;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    background: #181923;
+    object-fit: contain;
+    transform: scaleX(-1);
+}
+
+.video-call__preview[hidden] {
+    display: none;
+}
+
+.video-call__start {
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: #6253df;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.video-call__start:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.video-call__control--off {
+    background: #8c3443;
+}
+
+.video-call__stage .video-call__error {
+    color: #fecaca;
+}
