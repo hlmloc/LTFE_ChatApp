@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, PhoneOff, UserRound, Video, VideoOff, X } from "lucide-react";
+import SignalingPanel from "./SignalingPanel";
 import "./VideoCall.css";
 
 type VideoCallProps = {
@@ -120,6 +121,7 @@ export default function VideoCall({ peerName, onClose }: VideoCallProps) {
                 )}
                 {error && <p className="video-call__error" role="alert">{error}</p>}
             </div>
+            <SignalingPanel />
             <div className="video-call__controls">
                 <button type="button" className={`video-call__control${!micEnabled ? " video-call__control--off" : ""}`} disabled={!stream} aria-label={micEnabled ? "Tắt microphone" : "Bật microphone"} title={micEnabled ? "Tắt microphone" : "Bật microphone"} onClick={toggleMic}>
                     {micEnabled ? <Mic size={22} /> : <MicOff size={22} />}
