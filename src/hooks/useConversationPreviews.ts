@@ -8,12 +8,14 @@ import { messageEvents } from "../store/Store";
 import { addMessage } from "../store/slice/messageSlice";
 import type { Message } from "../types/message";
 
-function previewText(records: Message[]) {
+function previewText(records: Message[], username: string | null) {
     const last = resolveMessages(records).at(-1);
     if (!last) return undefined;
-    if (last.attachment) return "Hình ảnh";
-    if (parseStickerMessage(last.mes)) return "Sticker";
-    return last.mes.replace(/\s+/g, " ").trim();
+    let text: string;
+    if (last.attachment) text = "Hình ảnh";
+    else if (parseStickerMessage(last.mes)) text = "Sticker";
+    else text = last.mes.replace(/\s+/g, " ").trim();
+    return last.name === username ? `Bạn: ${text}` : text;
 }
 
 function asMessage(value: unknown): Message | undefined {
@@ -28,7 +30,7 @@ function asMessage(value: unknown): Message | undefined {
     };
 }
 
-function createCache() {
+function createCache(username: string | null) {
     let snapshot = new Map<string, string>();
     const listeners = new Set<() => void>();
     // Each history window holds only the last base message and subsequent actions.
@@ -44,7 +46,7 @@ function createCache() {
         }
         const window = records.slice(Math.max(0, start));
         windows.set(id, window);
-        const text = previewText(window);
+        const text = previewText(window, username);
         if (text === undefined || snapshot.get(id) === text) return;
         snapshot = new Map(snapshot).set(id, text);
         listeners.forEach(notify => notify());
@@ -77,7 +79,7 @@ function createCache() {
                     if (!fresh.length) break;
                     fresh.forEach(row => visited.add(row.id));
                     history = [...fresh.reverse(), ...history];
-                    if (previewText(history) !== undefined) break;
+                    if (previewText(history, username) !== undefined) break;
                 }
                 if (active()) {
                     // Skip live packets already present in the server snapshot.
@@ -95,7 +97,7 @@ function createCache() {
 }
 
 export function useConversationPreviews(username: string | null, connected: boolean, items: ChatListItem[]) {
-    const cache = useMemo(createCache, [username, connected]);
+    const cache = useMemo(() => createCache(username), [username, connected]);
     const previews = useSyncExternalStore(cache.subscribe, cache.snapshot);
 
     useEffect(() => {

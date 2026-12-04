@@ -2,7 +2,6 @@
 import { webSocketService } from "./WebSocketService";
 import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
-import { parseStickerMessage } from "../data/stickers";
 import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, } from "../data/messageProtocol";
 
 function createMessageId(): string {
@@ -164,15 +163,13 @@ class MessageService {
             throw new Error("Không tìm thấy người nhận hoặc nhóm");
         }
 
-        const wireMes = chatType === "room" && !replyTo && parseStickerMessage(content)
-            ? content
-            : encodeMessage({
-                kind: "message",
-                messageId: createMessageId(),
-                format: "text",
-                text: content,
-                replyTo,
-            });
+        const wireMes = encodeMessage({
+            kind: "message",
+            messageId: createMessageId(),
+            format: "text",
+            text: content,
+            replyTo,
+        });
 
         await webSocketService.waitUntilConnected();
 
