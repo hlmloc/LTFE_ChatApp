@@ -236,3 +236,148 @@
         width: min(320px, calc(100vw - 24px));
     }
 }
+/* Chỉ giữ 1 khung viền ngoài cùng của .input-wrapper */
+.input-wrapper--voice {
+    padding: 4px 4px 4px 12px !important;
+}
+
+.input-entry--voice {
+    width: 100%;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+}
+
+/* Thanh ghi âm nằm gọn bên trong .input-wrapper, không tạo viền thứ 2 */
+.voice-recording-bar {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+}
+
+/* Nút tròn xanh dương hủy ghi âm bên trái */
+.voice-recording-cancel {
+    width: 24px;
+    height: 24px;
+    margin-right: 12px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 50%;
+    background: #0095f6;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+/* Thanh nền xanh tím ở giữa */
+.voice-recording-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #4a5af5;
+}
+
+/* Thanh màu sáng kéo dài dần từ trái sang phải theo từng giây */
+.voice-recording-progress {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0%;
+    background: rgba(255, 255, 255, 0.28);
+    pointer-events: none;
+}
+
+.voice-recording-progress--recording {
+    transition: width 1s linear;
+}
+
+.voice-recording-progress--playing {
+    transition: width 120ms linear;
+}
+
+/* Nút tròn trắng dừng / nghe thử nằm đầu thanh xanh tím */
+.voice-recording-stop {
+    position: relative;
+    z-index: 2;
+    margin-left: 5px;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #4a5af5;
+    cursor: pointer;
+}
+
+.voice-play-icon {
+    transform: translateX(1px);
+}
+
+/* Nhãn đồng hồ nền trắng bo tròn cuối thanh xanh tím */
+.voice-recording-time {
+    position: relative;
+    z-index: 2;
+    margin-left: auto;
+    margin-right: 5px;
+    height: 26px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #4a5af5;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+
+/* Nút viên thuốc gửi bên phải */
+.voice-recording-send {
+    width: 44px;
+    height: 36px;
+    margin-left: 6px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 999px;
+    background: #4a5af5;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.voice-recording-cancel:hover,
+.voice-recording-send:hover {
+    filter: brightness(0.95);
+}
+
+.voice-recording-stop:hover {
+    background: #f0f2ff;
+}
+
+.voice-recording-cancel:focus-visible,
+.voice-recording-stop:focus-visible,
+.voice-recording-send:focus-visible {
+    outline: 2px solid #8290ff;
+    outline-offset: 2px;
+}
+.voice-recording-cancel:disabled,
+.voice-recording-stop:disabled,
+.voice-recording-send:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

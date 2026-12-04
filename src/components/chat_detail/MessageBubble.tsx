@@ -1,5 +1,7 @@
+import { type MouseEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 import { parseStickerMessage } from "../../data/stickers";
-import type { ImageAttachment } from "../../data/messageProtocol";
+import type { ImageAttachment, VoiceAttachment } from "../../data/messageProtocol";
 import MarkdownMessage from "./MarkdownMessage";
 import "./MessageBubble.css";
 
@@ -12,10 +14,15 @@ interface MessageBubbleProps {
     isFirstInGroup: boolean;
     isLastInGroup: boolean;
     avatar?: string;
-    attachment?: ImageAttachment;
+    attachment?: ImageAttachment | VoiceAttachment;
     recalled?: boolean;
     edited?: boolean;
 }
+
+const WAVEFORM_BARS = [
+    4, 4, 6, 10, 15, 22, 27, 30, 26, 20, 16, 22, 28, 29,
+    24, 17, 11, 8, 12, 19, 25, 27, 24, 18, 12, 7, 4, 4,
+];
 
 function formatBubbleTime(value?: string): string {
     if (!value?.trim()) return "";
@@ -27,6 +34,151 @@ function formatBubbleTime(value?: string): string {
         minute: "2-digit",
         hour12: false,
     });
+}
+
+function formatVoiceDuration(seconds: number): string {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const total = Math.floor(seconds);
+    const mins = Math.floor(total / 60);
+    const secs = String(total % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+}
+
+function VoiceMessagePlayer({
+                                url,
+                                isMine,
+                                time,
+                            }: {
+    url: string;
+    isMine: boolean;
+    time?: string;
+}) {
+    const audioRef = useRef<HTMLAudioElement>(null);
+    const [playing, setPlaying] = useState(false);
+    const [duration, setDuration] = useState(0);
+    const [currentTime, setCurrentTime] = useState(0);
+
+    useEffect(() => {
+        const handleOtherPlay = (event: Event) => {
+            const activeAudio = (event as CustomEvent<HTMLAudioElement>).detail;
+            if (audioRef.current && activeAudio !== audioRef.current) {
+                audioRef.current.pause();
+            }
+        };
+
+        window.addEventListener("chat-voice-play", handleOtherPlay);
+        return () => window.removeEventListener("chat-voice-play", handleOtherPlay);
+    }, []);
+
+    const handleLoadedMetadata = (event: SyntheticEvent<HTMLAudioElement>) => {
+        const audio = event.currentTarget;
+        if (audio.duration === Infinity) {
+            audio.currentTime = 1e101;
+            audio.ontimeupdate = () => {
+                audio.ontimeupdate = null;
+                audio.currentTime = 0;
+                if (Number.isFinite(audio.duration)) {
+                    setDuration(audio.duration);
+                }
+            };
+        } else if (Number.isFinite(audio.duration)) {
+            setDuration(audio.duration);
+        }
+    };
+
+    const togglePlay = () => {
+        const audio = audioRef.current;
+        if (!audio) return;
+
+        if (audio.paused) {
+            window.dispatchEvent(new CustomEvent("chat-voice-play", { detail: audio }));
+            void audio.play();
+        } else {
+            audio.pause();
+        }
+    };
+
+    const handleSeek = (event: MouseEvent<HTMLDivElement>) => {
+        const audio = audioRef.current;
+        if (!audio || !Number.isFinite(duration) || duration <= 0) return;
+
+        const rect = event.currentTarget.getBoundingClientRect();
+        const ratio = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
+        audio.currentTime = ratio * duration;
+        setCurrentTime(audio.currentTime);
+    };
+
+    const progress = duration > 0 ? Math.min(currentTime / duration, 1) : 0;
+    const displaySeconds = playing || currentTime > 0 ? Math.max(duration - currentTime, 0) : duration;
+
+    return (
+        <div className={`bubble message-voice ${isMine ? "mine" : "other"}`}>
+            <audio
+                ref={audioRef}
+                src={url}
+                preload="metadata"
+                onLoadedMetadata={handleLoadedMetadata}
+                onDurationChange={(e) => {
+                    if (Number.isFinite(e.currentTarget.duration)) {
+                        setDuration(e.currentTarget.duration);
+                    }
+                }}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => {
+                    setPlaying(false);
+                    setCurrentTime(0);
+                }}
+                onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+            />
+
+            <div className="message-voice__controls">
+                <button
+                    type="button"
+                    className="message-voice__play"
+                    aria-label={playing ? "Tạm dừng tin nhắn thoại" : "Phát tin nhắn thoại"}
+                    onClick={togglePlay}
+                >
+                    {playing ? (
+                        <Pause size={13} fill="currentColor" strokeWidth={0} />
+                    ) : (
+                        <Play size={13} fill="currentColor" strokeWidth={0} className="message-voice__play-icon" />
+                    )}
+                </button>
+
+                <div
+                    className="message-voice__waveform"
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Tiến độ phát tin nhắn thoại"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(duration)}
+                    aria-valuenow={Math.round(currentTime)}
+                    onClick={handleSeek}
+                >
+                    {WAVEFORM_BARS.map((height, index) => {
+                        const barRatio = (index + 1) / WAVEFORM_BARS.length;
+                        const active = progress > 0 && barRatio <= progress;
+                        return (
+                            <span
+                                key={index}
+                                className={`message-voice__bar${active ? " is-active" : ""}`}
+                                style={{ height: `${height}px` }}
+                            />
+                        );
+                    })}
+                </div>
+
+                <span className="message-voice__duration">
+                    {formatVoiceDuration(displaySeconds)}
+                </span>
+            </div>
+
+            {time && (
+                <span className={`message-time ${isMine ? "mine" : "other"}`}>{time}</span>
+            )}
+        </div>
+    );
 }
 
 export default function MessageBubble({
@@ -106,6 +258,12 @@ export default function MessageBubble({
                             <span className={`message-media-time ${isMine ? "mine" : "other"}`}>{time}</span>
                         )}
                     </div>
+                ) : attachment?.kind === "voice" ? (
+                    <VoiceMessagePlayer
+                        url={attachment.url}
+                        isMine={isMine}
+                        time={isLastInGroup && time ? time : undefined}
+                    />
                 ) : sticker ? (
                     <div className="message-media-group">
                         <img
