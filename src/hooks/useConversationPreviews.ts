@@ -31,13 +31,14 @@ function asMessage(value: unknown): Message | undefined {
 }
 
 function createCache(username: string | null) {
-    let snapshot = new Map<string, string>();
+    let snapshot = new Map<string, { text: string; order: number }>();
+    let lastOrder = 0;
     const listeners = new Set<() => void>();
     // Each history window holds only the last base message and subsequent actions.
     const windows = new Map<string, Message[]>();
     const pending = new Map<string, Message[]>();
 
-    function update(id: string, records: Message[]) {
+    function update(id: string, records: Message[], newMessage = false) {
         let start = records.length - 1;
         while (start >= 0) {
             const kind = decodeMessage(records[start].mes)?.kind;
@@ -47,8 +48,10 @@ function createCache(username: string | null) {
         const window = records.slice(Math.max(0, start));
         windows.set(id, window);
         const text = previewText(window, username);
-        if (text === undefined || snapshot.get(id) === text) return;
-        snapshot = new Map(snapshot).set(id, text);
+        const previous = snapshot.get(id);
+        if (text === undefined || (!newMessage && previous?.text === text)) return;
+        const order = newMessage ? ++lastOrder : previous?.order ?? 0;
+        snapshot = new Map(snapshot).set(id, { text, order });
         listeners.forEach(notify => notify());
     }
 
@@ -59,9 +62,10 @@ function createCache(username: string | null) {
         },
         snapshot: () => snapshot,
         live(id: string, message: Message) {
-            if (decodeMessage(message.mes)?.kind === "seen") return;
+            const kind = decodeMessage(message.mes)?.kind;
+            if (kind === "seen") return;
             pending.get(id)?.push(message);
-            update(id, [...(windows.get(id) ?? []), message]);
+            update(id, [...(windows.get(id) ?? []), message], kind !== "edit" && kind !== "recall");
         },
         async load(item: ChatListItem, active: () => boolean) {
             const id = item.type + ":" + item.name;

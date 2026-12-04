@@ -222,17 +222,18 @@ export default function ChatDetail({
                     if (!isActive) return;
                 }
 
-                const messages =
-                    type === "direct"
-                        ? await messageService.getPeopleChatMessages(name, 1)
-                        : await messageService.getRoomChatMessages(name, 1);
+                const messages = await messageService.getChatHistory(
+                    name,
+                    type,
+                    () => isActive,
+                );
 
                 if (!isActive) return;
 
                 dispatch(
                     setMessages({
                         chatName: name,
-                        messages: [...messages].reverse(),
+                        messages,
                     })
                 );
             } catch (error) {

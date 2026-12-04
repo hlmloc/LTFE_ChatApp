@@ -121,8 +121,8 @@ export default function ChatsPage() {
     }
 
     const all = Array.from(chats, ([id, item]) =>
-        toConversation(item, previews.get(id))
-    );
+        toConversation(item, previews.get(id)?.text)
+    ).sort((a, b) => (previews.get(b.id)?.order ?? 0) - (previews.get(a.id)?.order ?? 0));
     const directCount = all.filter(chat => chat.type === "direct").length;
     const keyword = normalizeText(search.trim());
     const visible = all.filter(chat =>
