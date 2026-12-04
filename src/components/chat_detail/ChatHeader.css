@@ -74,3 +74,8 @@
 .btn-header-icon--active {
     color: #6366f1;
 }
+
+.btn-header-icon:disabled {
+    color: #a1a1aa;
+    cursor: not-allowed;
+}

@@ -8,6 +8,7 @@ type ChatHeaderProps = {
     online?: boolean;
     searchOpen: boolean;
     onSearchToggle: () => void;
+    onVideoCall?: () => void;
 };
 
 export default function ChatHeader({
@@ -16,6 +17,7 @@ export default function ChatHeader({
                                        online,
                                        searchOpen,
                                        onSearchToggle,
+                                       onVideoCall,
                                    }: ChatHeaderProps) {
     return (
         <div className="chat-header-container">
@@ -60,7 +62,15 @@ export default function ChatHeader({
                     <Phone size={22} />
                 </button>
 
-                <button type="button" className="btn-header-icon">
+                <button
+                    type="button"
+                    className="btn-header-icon"
+                    aria-label="Gọi video"
+                    title={onVideoCall ? "Gọi video" : "Chỉ hỗ trợ gọi video cá nhân"}
+                    aria-haspopup="dialog"
+                    disabled={!onVideoCall}
+                    onClick={onVideoCall}
+                >
                     <Video size={24} />
                 </button>
             </div>
