@@ -14,7 +14,13 @@ export type ImageAttachment = {
     mimeType: string;
     size: number;
 };
-
+export type VoiceAttachment = {
+    kind: "voice";
+    url: string;
+    name: string;
+    mimeType: string;
+    size: number;
+};
 type Packet =
     | {
     kind: "message";
@@ -26,7 +32,7 @@ type Packet =
     | {
     kind: "attachment";
     messageId: string;
-    attachment: ImageAttachment;
+    attachment: ImageAttachment | VoiceAttachment;
     replyTo?: ReplyTarget;
 }
     | { kind: "seen"; targetId: string }
@@ -39,7 +45,7 @@ export type DisplayMessage = Message & {
     edited?: boolean;
     recalled?: boolean;
     replyTo?: ReplyTarget;
-    attachment?: ImageAttachment;
+    attachment?: ImageAttachment | VoiceAttachment;
 };
 
 export function getEditTargetId(message: DisplayMessage): string | undefined {
@@ -76,13 +82,12 @@ export function decodeMessage(mes: string): Packet | null {
             return packet;
         }
 
-        // Tin nhắn hình ảnh
+
+        // Tin nhắn hình ảnh và tin nhắn thoại
         if (packet?.kind === "attachment") {
             const attachment = packet.attachment;
 
-            if (
-                typeof packet.messageId === "string" &&
-                packet.messageId &&
+            const isValidImage =
                 attachment?.kind === "image" &&
                 typeof attachment.url === "string" &&
                 attachment.url.startsWith("https://") &&
@@ -91,31 +96,49 @@ export function decodeMessage(mes: string): Packet | null {
                 attachment.mimeType.startsWith("image/") &&
                 typeof attachment.size === "number" &&
                 Number.isFinite(attachment.size) &&
-                attachment.size >= 0
-            ) {
-                const reply = packet.replyTo;
-                const replyTo =
-                    typeof reply?.author === "string" &&
-                    typeof reply.text === "string"
-                        ? {
-                            author: reply.author,
-                            text: reply.text,
-                            messageId:
-                                typeof reply.messageId === "string"
-                                    ? reply.messageId
-                                    : undefined,
-                        }
-                        : undefined;
+                attachment.size >= 0;
 
-                return {
-                    ...packet,
-                    attachment,
-                    replyTo,
-                };
+            const isValidVoice =
+                attachment?.kind === "voice" &&
+                typeof attachment.url === "string" &&
+                attachment.url.startsWith("https://") &&
+                typeof attachment.name === "string" &&
+                typeof attachment.mimeType === "string" &&
+                attachment.mimeType.startsWith("audio/") &&
+                typeof attachment.size === "number" &&
+                Number.isFinite(attachment.size) &&
+                attachment.size >= 0;
+
+            if (
+                typeof packet.messageId !== "string" ||
+                !packet.messageId ||
+                (!isValidImage && !isValidVoice)
+            ) {
+                return null;
             }
 
-            return null;
+            const reply = packet.replyTo;
+
+            const replyTo =
+                typeof reply?.author === "string" &&
+                typeof reply.text === "string"
+                    ? {
+                        author: reply.author,
+                        text: reply.text,
+                        messageId:
+                            typeof reply.messageId === "string"
+                                ? reply.messageId
+                                : undefined,
+                    }
+                    : undefined;
+
+            return {
+                ...packet,
+                attachment,
+                replyTo,
+            };
         }
+
 
         // Tin nhắn chữ và chỉnh sửa
         if (typeof packet?.text !== "string") return null;
@@ -154,7 +177,6 @@ export function decodeMessage(mes: string): Packet | null {
             return packet;
         }
     } catch {
-        // Tin cũ có thể là văn bản bất kỳ.
     }
 
     return null;
