@@ -270,7 +270,8 @@ export default function MessageList({
                             const isFirstInGroup = !prevMsg || prevMsg.name !== message.name || Boolean(message.replyTo);
                             const isLastInGroup = !nextMsg || nextMsg.name !== message.name || Boolean(nextMsg.replyTo);
 
-                            const canManageMessage = isMine && Boolean(message.messageId);
+                            const canManageMessage =
+                                isMine && !message.recalled && Boolean(getEditTargetId(message));
                             const canEdit = isMine &&
                                 !message.attachment &&
                                 !message.recalled &&

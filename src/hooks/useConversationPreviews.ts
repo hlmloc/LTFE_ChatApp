@@ -1,0 +1,145 @@
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { decodeMessage, resolveMessages } from "../data/messageProtocol";
+import { parseStickerMessage } from "../data/stickers";
+import type { ChatListItem } from "../services/ConversationService";
+import { messageService } from "../services/MessageService";
+import { webSocketService } from "../services/WebSocketService";
+import { messageEvents } from "../store/Store";
+import { addMessage } from "../store/slice/messageSlice";
+import type { Message } from "../types/message";
+
+function previewText(records: Message[], username: string | null) {
+    const last = resolveMessages(records).at(-1);
+    if (!last) return undefined;
+    let text: string;
+    if (last.attachment) text = "Hình ảnh";
+    else if (parseStickerMessage(last.mes)) text = "Sticker";
+    else text = last.mes.replace(/\s+/g, " ").trim();
+    return last.name === username ? `Bạn: ${text}` : text;
+}
+
+function asMessage(value: unknown): Message | undefined {
+    if (!value || typeof value !== "object") return;
+    const data = value as Partial<Message>;
+    if ((data.type !== 0 && data.type !== 1) || typeof data.name !== "string" ||
+        typeof data.to !== "string" || typeof data.mes !== "string") return;
+    return {
+        type: data.type, name: data.name, to: data.to, mes: data.mes,
+        id: typeof data.id === "number" ? data.id : -Date.now(),
+        createAt: data.createAt ?? new Date().toISOString(),
+    };
+}
+
+function createCache(username: string | null) {
+    let snapshot = new Map<string, { text: string; order: number }>();
+    let lastOrder = 0;
+    const listeners = new Set<() => void>();
+    // Each history window holds only the last base message and subsequent actions.
+    const windows = new Map<string, Message[]>();
+    const pending = new Map<string, Message[]>();
+
+    function update(id: string, records: Message[], newMessage = false) {
+        let start = records.length - 1;
+        while (start >= 0) {
+            const kind = decodeMessage(records[start].mes)?.kind;
+            if (kind !== "edit" && kind !== "recall" && kind !== "seen") break;
+            start--;
+        }
+        const window = records.slice(Math.max(0, start));
+        windows.set(id, window);
+        const text = previewText(window, username);
+        const previous = snapshot.get(id);
+        if (text === undefined || (!newMessage && previous?.text === text)) return;
+        const order = newMessage ? ++lastOrder : previous?.order ?? 0;
+        snapshot = new Map(snapshot).set(id, { text, order });
+        listeners.forEach(notify => notify());
+    }
+
+    return {
+        subscribe(notify: () => void) {
+            listeners.add(notify);
+            return () => { listeners.delete(notify); };
+        },
+        snapshot: () => snapshot,
+        live(id: string, message: Message) {
+            const kind = decodeMessage(message.mes)?.kind;
+            if (kind === "seen") return;
+            pending.get(id)?.push(message);
+            update(id, [...(windows.get(id) ?? []), message], kind !== "edit" && kind !== "recall");
+        },
+        async load(item: ChatListItem, active: () => boolean) {
+            const id = item.type + ":" + item.name;
+            const changes: Message[] = [];
+            pending.set(id, changes);
+            let history: Message[] = [];
+            const visited = new Set<number>();
+            try {
+                for (let page = 1; active(); page++) {
+                    const rows = item.type === 1
+                        ? await messageService.getRoomChatMessages(item.name, page)
+                        : await messageService.getPeopleChatMessages(item.name, page);
+                    if (!active()) return;
+                    const fresh = rows.filter(row => !visited.has(row.id));
+                    if (!fresh.length) break;
+                    fresh.forEach(row => visited.add(row.id));
+                    history = [...fresh.reverse(), ...history];
+                    if (previewText(history, username) !== undefined) break;
+                }
+                if (active()) {
+                    // Skip live packets already present in the server snapshot.
+                    const packets = new Set(history.map(row => JSON.stringify([row.name, row.mes])));
+                    const live = changes.filter(row => decodeMessage(row.mes)
+                        ? !packets.has(JSON.stringify([row.name, row.mes]))
+                        : !visited.has(row.id));
+                    update(id, [...history, ...live]);
+                }
+            } finally {
+                if (pending.get(id) === changes) pending.delete(id);
+            }
+        },
+    };
+}
+
+export function useConversationPreviews(username: string | null, connected: boolean, items: ChatListItem[]) {
+    const cache = useMemo(() => createCache(username), [username, connected]);
+    const previews = useSyncExternalStore(cache.subscribe, cache.snapshot);
+
+    useEffect(() => {
+        if (!connected || !username) return;
+        function receive(record: Message) {
+            if (record.type === 0 && record.name !== username && record.to !== username) return;
+            const name = record.type === 1 || record.name === username ? record.to : record.name;
+            cache.live(record.type + ":" + name, record);
+        }
+        const stopLocal = messageEvents.startListening({
+            actionCreator: addMessage,
+            effect: action => {
+                if (action.payload.name === username) receive(action.payload);
+            },
+        });
+        const stopRemote = webSocketService.subscribe("SEND_CHAT", response => {
+            const record = response.status === "success" ? asMessage(response.data) : undefined;
+            if (record && record.name !== username) receive(record);
+        });
+        return () => { stopLocal(); stopRemote(); };
+    }, [cache, connected, username]);
+
+    useEffect(() => {
+        if (!connected || !username) return;
+        let active = true;
+        async function load() {
+            for (const item of items) {
+                if (!active) break;
+                try {
+                    await cache.load(item, () => active);
+                } catch {
+                    // Keep the existing preview. Refreshing the conversation list retries.
+                }
+            }
+        }
+        void load();
+        return () => { active = false; };
+    }, [cache, connected, items, username]);
+
+    return previews;
+}

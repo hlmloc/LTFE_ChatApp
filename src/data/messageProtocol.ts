@@ -241,7 +241,7 @@ export function resolveMessages(records: Message[]): DisplayMessage[] {
             message = { ...message, seenByRecipient: true };
         }
         const key = JSON.stringify([message.name, targetId]);
-        if (message.messageId && recalls.has(key)) {
+        if (recalls.has(key)) {
             return { ...message, mes: recalledText, recalled: true, replyTo: undefined, attachment: undefined, };
         }
 

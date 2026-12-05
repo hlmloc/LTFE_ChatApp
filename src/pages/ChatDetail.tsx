@@ -176,12 +176,17 @@ export default function ChatDetail({
                     : parseStickerMessage(message.mes)
                         ? "Sticker"
                         : message.mes.slice(0, 160),
-            messageId: message.messageId,
+            messageId: getEditTargetId(message),
         });
     }
 
     function handleRecallMessage(message: DisplayMessage) {
-        if (!username || message.name !== username || !message.messageId || message.recalled) return;
+        const targetId = getEditTargetId(message);
+
+        if (!username || message.name !== username || message.recalled || !targetId) {
+            return;
+        }
+
         if (!window.confirm("Gỡ tin nhắn này?")) return;
 
         try {
@@ -189,13 +194,18 @@ export default function ChatDetail({
                 name,
                 type === "direct" ? "people" : "room",
                 username,
-                message.messageId,
+                targetId,
             );
 
             dispatch(addMessage(record));
-            setEditDraft(current => current?.targetId === message.messageId ? undefined : current);
+
+            setEditDraft(current =>
+                current?.targetId === targetId ? undefined : current
+            );
         } catch (error) {
-            window.alert(error instanceof Error ? error.message : "Không thể gỡ tin nhắn.");
+            window.alert(
+                error instanceof Error ? error.message : "Không thể gỡ tin nhắn."
+            );
         }
     }
 
@@ -212,17 +222,18 @@ export default function ChatDetail({
                     if (!isActive) return;
                 }
 
-                const messages =
-                    type === "direct"
-                        ? await messageService.getPeopleChatMessages(name, 1)
-                        : await messageService.getRoomChatMessages(name, 1);
+                const messages = await messageService.getChatHistory(
+                    name,
+                    type,
+                    () => isActive,
+                );
 
                 if (!isActive) return;
 
                 dispatch(
                     setMessages({
                         chatName: name,
-                        messages: [...messages].reverse(),
+                        messages,
                     })
                 );
             } catch (error) {

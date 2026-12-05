@@ -2,7 +2,6 @@
 import { webSocketService } from "./WebSocketService";
 import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
-import { parseStickerMessage } from "../data/stickers";
 import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, } from "../data/messageProtocol";
 
 function createMessageId(): string {
@@ -55,7 +54,66 @@ class MessageService {
         return request;
     }
 
-    getRoomChatMessages(
+    private roomQueues = new Map<string, Promise<Message[]>>();
+
+    getRoomChatMessages(name: string, page = 1): Promise<Message[]> {
+        const previous = this.roomQueues.get(name);
+
+        const request = previous
+            ? previous.catch(() => []).then(() => this.fetchRoomPage(name, page))
+            : this.fetchRoomPage(name, page);
+
+        this.roomQueues.set(name, request);
+
+        const cleanup = () => {
+            if (this.roomQueues.get(name) === request) {
+                this.roomQueues.delete(name);
+            }
+        };
+
+        void request.then(cleanup, cleanup);
+        return request;
+    }
+
+    async getChatHistory(
+        name: string,
+        type: "direct" | "group",
+        isActive: () => boolean,
+    ): Promise<Message[]> {
+        const newestFirst: Message[] = [];
+        const ids = new Set<number>();
+        const pages = new Set<string>();
+
+        for (let page = 1; isActive(); page++) {
+            const rows = type === "direct"
+                ? await this.getPeopleChatMessages(name, page)
+                : await this.getRoomChatMessages(name, page);
+
+            if (!isActive() || rows.length === 0) break;
+
+            const signature = JSON.stringify(
+                rows.map(row =>
+                    row.id > 0
+                        ? row.id
+                        : [row.name, row.to, row.createAt, row.mes]
+                )
+            );
+            if (pages.has(signature)) break;
+            pages.add(signature);
+
+            for (const row of rows) {
+                if (row.id > 0) {
+                    if (ids.has(row.id)) continue;
+                    ids.add(row.id);
+                }
+
+                newestFirst.push(row);
+            }
+        }
+        return newestFirst.reverse();
+    }
+
+    private fetchRoomPage(
         name: string,
         page: number = 1
     ): Promise<Message[]> {
@@ -164,15 +222,13 @@ class MessageService {
             throw new Error("Không tìm thấy người nhận hoặc nhóm");
         }
 
-        const wireMes = chatType === "room" && !replyTo && parseStickerMessage(content)
-            ? content
-            : encodeMessage({
-                kind: "message",
-                messageId: createMessageId(),
-                format: "text",
-                text: content,
-                replyTo,
-            });
+        const wireMes = encodeMessage({
+            kind: "message",
+            messageId: createMessageId(),
+            format: "text",
+            text: content,
+            replyTo,
+        });
 
         await webSocketService.waitUntilConnected();
 
