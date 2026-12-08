@@ -338,6 +338,7 @@ export default function ChatDetail({
         >
             <ChatHeader
                 name={name}
+                isGroup={type === "group"}
                 online={online}
                 onBack={onBack}
                 searchOpen={searchOpen}

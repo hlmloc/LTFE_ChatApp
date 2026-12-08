@@ -24,6 +24,7 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
     return (
         <button
             type="button"
+            aria-current={conversation.isCurrent ? "true" : undefined}
             className={`conversation-item${conversation.unreadCount > 0 ? " conversation-item--unread" : ""}`}
             onClick={() => onSelect(conversation.id)}
             aria-label={`Mở cuộc trò chuyện ${conversation.name}`}

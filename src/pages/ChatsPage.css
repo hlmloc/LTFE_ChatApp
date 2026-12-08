@@ -229,3 +229,13 @@
     .chats-main .chat-input-container { gap: 10px; padding: 10px 12px; }
     .chats-main .action-icons button:not([type="submit"]) { display: none; }
 }
+
+.chats-sidebar .conversation-item[aria-current="true"] {
+    background: #f1f1f2;
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.chats-sidebar .conversation-item[aria-current="true"]:hover {
+    background: #ebebed;
+}

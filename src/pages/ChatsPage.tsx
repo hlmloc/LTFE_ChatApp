@@ -13,7 +13,10 @@ import { roomService } from "../services/RoomService";
 import type { RootState } from "../store/Store";
 import type { ChatFilter, Conversation } from "../types/chat";
 import ChatDetail from "./ChatDetail";
-import { useConversationPreviews } from "../hooks/useConversationPreviews";
+import {
+    useConversationPreviews,
+    type ConversationPreview,
+} from "../hooks/useConversationPreviews";
 import "./ChatsPage.css";
 import { useUnreadCounts } from "../hooks/useUnreadCounts";
 
@@ -30,17 +33,50 @@ function normalizeText(text: string) {
     return text.toLocaleLowerCase("vi").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 }
 
-function toConversation(item: ChatListItem, preview?: string, unreadCount = 0): Conversation {
+function formatInboxTime(value: string): string {
+    if (!value) return "";
+
+    const date = new Date(
+        value.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:)/, "$1T$2")
+    );
+    if (Number.isNaN(date.getTime())) return "";
+
+    const today = new Date();
+    if (date.toDateString() === today.toDateString()) {
+        return date.toLocaleTimeString("vi-VN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+        });
+    }
+
+    return date.toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        ...(date.getFullYear() !== today.getFullYear()
+            ? { year: "numeric" as const }
+            : {}),
+    });
+}
+
+function toConversation(
+    item: ChatListItem,
+    preview: ConversationPreview | undefined,
+    unreadCount: number,
+    isCurrent: boolean
+): Conversation {
     const group = item.type === 1;
+
     return {
         id: `${item.type}:${item.name}`,
+        isCurrent,
         name: item.name,
         initials: item.name.slice(0, 2).toUpperCase(),
         tone: group ? "violet" : "blue",
         type: group ? "group" : "direct",
-        preview: preview ?? (group ? "Nhóm chat" : "Trò chuyện cá nhân"),
-        time: item.actionTime.slice(5, 16),
-        messageKind: "text",
+        preview: preview?.text ?? (group ? "Nhóm chat" : "Trò chuyện cá nhân"),
+        time: formatInboxTime(preview?.sentAt ?? "") || formatInboxTime(item.actionTime),
+        messageKind: preview?.kind ?? "text",
         unreadCount,
         pinned: false,
         online: false,
@@ -123,8 +159,15 @@ export default function ChatsPage() {
     }
 
     const all = Array.from(chats, ([id, item]) =>
-        toConversation(item, previews.get(id)?.text, unreadCounts.get(id) ?? 0)
-    ).sort((a, b) => (previews.get(b.id)?.order ?? 0) - (previews.get(a.id)?.order ?? 0));
+        toConversation(
+            item,
+            previews.get(id),
+            unreadCounts.get(id) ?? 0,
+            selected?.id === id
+        )
+    ).sort((a, b) =>
+        (previews.get(b.id)?.order ?? 0) - (previews.get(a.id)?.order ?? 0)
+    );
     const directCount = all.filter(chat => chat.type === "direct").length;
     const keyword = normalizeText(search.trim());
     const visible = all.filter(chat =>
