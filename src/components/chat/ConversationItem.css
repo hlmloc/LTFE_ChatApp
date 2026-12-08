@@ -226,3 +226,27 @@
         font-size: 14px;
     }
 }
+.conversation-item--unread .conversation-item__name,
+.conversation-item__unread-text {
+    color: var(--inbox-text, #18181b);
+    font-weight: 700;
+}
+
+.conversation-item__unread-text {
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.conversation-item__unread-dot {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    margin-left: 8px;
+    border-radius: 50%;
+    background: #0866ff;
+}
+
+.chats-sidebar .conversation-item--unread .conversation-item__time {
+    color: var(--inbox-muted, #666672);
+    font-weight: 400;
+}

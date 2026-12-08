@@ -15,6 +15,7 @@ import type { ChatFilter, Conversation } from "../types/chat";
 import ChatDetail from "./ChatDetail";
 import { useConversationPreviews } from "../hooks/useConversationPreviews";
 import "./ChatsPage.css";
+import { useUnreadCounts } from "../hooks/useUnreadCounts";
 
 const chatActions = {
     direct: { title: "Nhắn tin 1-1", label: "Tên người dùng", submit: "Mở chat", icon: MessageCircle },
@@ -29,7 +30,7 @@ function normalizeText(text: string) {
     return text.toLocaleLowerCase("vi").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 }
 
-function toConversation(item: ChatListItem, preview?: string): Conversation {
+function toConversation(item: ChatListItem, preview?: string, unreadCount = 0): Conversation {
     const group = item.type === 1;
     return {
         id: `${item.type}:${item.name}`,
@@ -40,7 +41,7 @@ function toConversation(item: ChatListItem, preview?: string): Conversation {
         preview: preview ?? (group ? "Nhóm chat" : "Trò chuyện cá nhân"),
         time: item.actionTime.slice(5, 16),
         messageKind: "text",
-        unreadCount: 0,
+        unreadCount,
         pinned: false,
         online: false,
     };
@@ -60,6 +61,7 @@ export default function ChatsPage() {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<ChatFilter>("all");
     const [selected, setSelected] = useState<SelectedChat | null>(null);
+    const unreadCounts = useUnreadCounts(username, connected, selected?.id ?? null);
     const [notice, setNotice] = useState("");
     const [leaving, setLeaving] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
@@ -121,7 +123,7 @@ export default function ChatsPage() {
     }
 
     const all = Array.from(chats, ([id, item]) =>
-        toConversation(item, previews.get(id)?.text)
+        toConversation(item, previews.get(id)?.text, unreadCounts.get(id) ?? 0)
     ).sort((a, b) => (previews.get(b.id)?.order ?? 0) - (previews.get(a.id)?.order ?? 0));
     const directCount = all.filter(chat => chat.type === "direct").length;
     const keyword = normalizeText(search.trim());

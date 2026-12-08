@@ -52,19 +52,34 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
                 </div>
 
                 <div className="conversation-item__bottom">
-                    <div className="conversation-item__preview">
-                        {conversation.mentioned && <span className="conversation-item__mention">@Bạn</span>}
-                        <span className="conversation-item__message-icon">{messageIcon()}</span>
-                        <span className="conversation-item__truncate">{conversation.preview}</span>
-                    </div>
-
                     {conversation.unreadCount > 0 ? (
-                        <span className="conversation-item__unread">{conversation.unreadCount}</span>
-                    ) : conversation.lastMessageSeen === true ? (
-                        <CheckCheck size={17} className="conversation-item__read" />
-                    ) : conversation.lastMessageSeen === false ? (
-                        <Check size={17} className="conversation-item__read" />
-                    ) : null}
+                        <>
+            <span className="conversation-item__unread-text">
+                {conversation.unreadCount} tin nhắn mới
+            </span>
+                            <span className="conversation-item__unread-dot" aria-hidden="true" />
+                        </>
+                    ) : (
+                        <>
+                            <div className="conversation-item__preview">
+                                {conversation.mentioned && (
+                                    <span className="conversation-item__mention">@Bạn</span>
+                                )}
+                                <span className="conversation-item__message-icon">
+                    {messageIcon()}
+                </span>
+                                <span className="conversation-item__truncate">
+                    {conversation.preview}
+                </span>
+                            </div>
+
+                            {conversation.lastMessageSeen === true ? (
+                                <CheckCheck size={17} className="conversation-item__read" />
+                            ) : conversation.lastMessageSeen === false ? (
+                                <Check size={17} className="conversation-item__read" />
+                            ) : null}
+                        </>
+                    )}
                 </div>
             </div>
 
