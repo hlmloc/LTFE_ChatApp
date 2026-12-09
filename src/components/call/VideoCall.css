@@ -153,49 +153,6 @@
     background: #8c3443;
 }
 
-.video-call__stage .video-call__error,
-.video-call__signaling .video-call__error {
-    color: #fecaca;
-}
-
-.video-call__signaling {
-    margin-top: 14px;
-    padding: 12px;
-    border: 1px solid #414352;
-    border-radius: 12px;
-    font-size: 13px;
-    overflow-wrap: anywhere;
-}
-
-.video-call__signaling label {
-    display: grid;
-    gap: 6px;
-    margin-top: 12px;
-}
-
-.video-call__signaling input {
-    min-width: 0;
-    width: 100%;
-    padding: 8px;
-    border: 1px solid #515369;
-    border-radius: 8px;
-    background: #181923;
-    color: inherit;
-    font: inherit;
-}
-
-.video-call__signaling-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-}
-
-.video-call__signaling p {
-    margin-top: 8px;
-    color: #c5c5d4;
-}
-
 .video-call__accept {
     width: 64px;
     border-radius: 24px;
@@ -206,14 +163,52 @@
     background: #15803d;
 }
 
-.video-call--settings {
-    width: min(400px, calc(100% - 32px));
+
+.video-call__media {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 160px;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    background: #181923;
+    overflow: hidden;
 }
 
-.video-call--settings .video-call__signaling {
-    margin: 0;
+.video-call__remote {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
-.video-call--settings .video-call__signaling label {
-    margin-top: 0;
+.video-call__local {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: grid;
+    place-items: center;
+    width: 30%;
+    aspect-ratio: 4 / 3;
+    border: 1px solid #515369;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #303241;
+}
+
+.video-call__local[hidden],
+.video-call__remote[hidden] {
+    display: none;
+}
+
+.video-call__local .video-call__preview {
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+}
+
+.video-call__media .video-call__start {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
 }

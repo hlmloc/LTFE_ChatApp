@@ -5,7 +5,7 @@ const port = Number(process.env.SIGNALING_PORT || 3001);
 const server = new WebSocketServer({ host, port, maxPayload: 64 * 1024 });
 const clients = new Map();
 const alive = new Set();
-const signalTypes = new Set(["invite", "accept", "reject", "cancel", "end"]);
+const signalTypes = new Set(["invite", "accept", "reject", "cancel", "end", "offer", "answer", "ice"]);
 
 function send(socket, message) {
     if (socket.readyState === WebSocket.OPEN) {
@@ -13,8 +13,22 @@ function send(socket, message) {
     }
 }
 
+function validPayload(data) {
+    if (data.type === "offer" || data.type === "answer") {
+        return data.description?.type === data.type &&
+            typeof data.description.sdp === "string" && data.description.sdp.length > 0;
+    }
+    if (data.type === "ice") {
+        const candidate = data.candidate;
+        return candidate && typeof candidate.candidate === "string" &&
+            (candidate.sdpMid == null || typeof candidate.sdpMid === "string") &&
+            (candidate.sdpMLineIndex == null || Number.isInteger(candidate.sdpMLineIndex));
+    }
+    return true;
+}
+
 function updatePresence() {
-    const users = [...clients.values()].filter(Boolean);
+    const users = [...clients].filter(([client, name]) => name && client.readyState === WebSocket.OPEN).map(([, name]) => name);
     for (const [client, username] of clients) {
         if (username) send(client, { type: "presence", users });
     }
@@ -22,12 +36,6 @@ function updatePresence() {
 
 server.on("connection", socket => {
     socket.on("error", error => console.warn("Client error:", error.message));
-    if (clients.size >= 2) {
-        send(socket, { type: "error", message: "Phòng gọi đã đủ hai người." });
-        socket.close(1008, "Room full");
-        return;
-    }
-
     clients.set(socket, null);
     alive.add(socket);
     socket.on("pong", () => alive.add(socket));
@@ -46,9 +54,14 @@ server.on("connection", socket => {
         const username = clients.get(socket);
         if (!username && message?.type === "register") {
             const name = message.username;
-            if (typeof name !== "string" || !/^[a-zA-Z0-9_]+$/.test(name) || [...clients.values()].includes(name)) {
+            if (typeof name !== "string" || !/^[a-zA-Z0-9_]+$/.test(name) || [...clients].some(([client, value]) => value === name && client.readyState === WebSocket.OPEN)) {
                 send(socket, { type: "error", message: "Không thể đăng ký tài khoản gọi video." });
                 socket.close(1008, "Invalid registration");
+                return;
+            }
+            if ([...clients].filter(([client, name]) => name && client.readyState === WebSocket.OPEN).length >= 2) {
+                send(socket, { type: "error", message: "Phòng gọi đã đủ hai người." });
+                socket.close(1008, "Room full");
                 return;
             }
             clearTimeout(registrationTimer);
@@ -62,7 +75,7 @@ server.on("connection", socket => {
         if (!username || message?.type !== "signal" || !data ||
             !signalTypes.has(data.type) || typeof data.callId !== "string" ||
             !data.callId || data.callId.length > 100 ||
-            typeof data.to !== "string" || data.to === username) {
+            typeof data.to !== "string" || data.to === username || !validPayload(data)) {
             send(socket, { type: "error", message: "Dữ liệu cuộc gọi không hợp lệ." });
             return;
         }
@@ -77,7 +90,14 @@ server.on("connection", socket => {
 
         send(target[0], {
             type: "signal",
-            data: { type: data.type, callId: data.callId, from: username, to: data.to },
+            data: {
+                type: data.type,
+                callId: data.callId,
+                from: username,
+                to: data.to,
+                ...(data.type === "offer" || data.type === "answer" ? { description: data.description } : {}),
+                ...(data.type === "ice" ? { candidate: data.candidate } : {}),
+            },
         });
     });
 
