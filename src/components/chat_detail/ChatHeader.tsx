@@ -41,6 +41,7 @@ export default function ChatHeader({
                     aria-hidden="true"
                 >
                     {isGroup ? <Palette size={24} /> : name?.slice(0, 2).toUpperCase()}
+                    {!isGroup && online === true && <span className="header-avatar__online" />}
                 </span>
 
                 <div className="header-user-info">
