@@ -1,3 +1,7 @@
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import remarkGfm from "remark-gfm";
+import type { MessageKind } from "../types/chat";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { decodeMessage, resolveMessages } from "../data/messageProtocol";
 import { parseStickerMessage } from "../data/stickers";
@@ -8,14 +12,67 @@ import { messageEvents } from "../store/Store";
 import { addMessage } from "../store/slice/messageSlice";
 import type { Message } from "../types/message";
 
-function previewText(records: Message[], username: string | null) {
+export type ConversationPreview = {
+    text: string;
+    kind: MessageKind;
+    sentAt: string;
+};
+
+const markdownParser = unified().use(remarkParse).use(remarkGfm);
+
+type PreviewNode = {
+    type: string;
+    value?: string;
+    alt?: string | null;
+    children?: PreviewNode[];
+};
+
+const spacedNodes = new Set([
+    "root", "blockquote", "list", "listItem", "table", "tableRow",
+]);
+
+function readMarkdownText(node: PreviewNode): string {
+    if (node.type === "break") return " ";
+    if (node.type === "html" || node.type === "definition") return "";
+    if (node.type === "image" || node.type === "imageReference") {
+        return node.alt ?? "";
+    }
+    if (typeof node.value === "string") return node.value;
+
+    const separator = spacedNodes.has(node.type) ? " " : "";
+    return (node.children ?? []).map(readMarkdownText).join(separator);
+}
+
+function previewText(
+    records: Message[],
+    username: string | null
+): ConversationPreview | undefined {
     const last = resolveMessages(records).at(-1);
-    if (!last) return undefined;
+    if (!last) return;
+
+    let kind: MessageKind = "text";
     let text: string;
-    if (last.attachment) text = "Hình ảnh";
-    else if (parseStickerMessage(last.mes)) text = "Sticker";
-    else text = last.mes.replace(/\s+/g, " ").trim();
-    return last.name === username ? `Bạn: ${text}` : text;
+
+    if (last.recalled) {
+        text = last.mes;
+    } else if (last.attachment?.kind === "voice") {
+        kind = "voice";
+        text = "Tin nhắn thoại";
+    } else if (last.attachment?.kind === "image") {
+        kind = "image";
+        text = "Hình ảnh";
+    } else if (parseStickerMessage(last.mes)) {
+        text = "Sticker";
+    } else {
+        const plain = readMarkdownText(markdownParser.parse(last.mes));
+        text = plain.replace(/\s+/g, " ").trim() || "Tin nhắn";
+    }
+
+    return {
+        text: last.name === username ? `Bạn: ${text}` : text,
+        kind,
+        sentAt: last.createAt,
+    };
 }
 
 function asMessage(value: unknown): Message | undefined {
@@ -31,7 +88,7 @@ function asMessage(value: unknown): Message | undefined {
 }
 
 function createCache(username: string | null) {
-    let snapshot = new Map<string, { text: string; order: number }>();
+    let snapshot = new Map<string, ConversationPreview & { order: number }>();
     let lastOrder = 0;
     const listeners = new Set<() => void>();
     // Each history window holds only the last base message and subsequent actions.
@@ -47,11 +104,19 @@ function createCache(username: string | null) {
         }
         const window = records.slice(Math.max(0, start));
         windows.set(id, window);
-        const text = previewText(window, username);
+        const preview = previewText(window, username);
+        if (!preview) return;
+
         const previous = snapshot.get(id);
-        if (text === undefined || (!newMessage && previous?.text === text)) return;
+        if (
+            !newMessage &&
+            previous?.text === preview.text &&
+            previous.kind === preview.kind &&
+            previous.sentAt === preview.sentAt
+        ) return;
+
         const order = newMessage ? ++lastOrder : previous?.order ?? 0;
-        snapshot = new Map(snapshot).set(id, { text, order });
+        snapshot = new Map(snapshot).set(id, { ...preview, order });
         listeners.forEach(notify => notify());
     }
 

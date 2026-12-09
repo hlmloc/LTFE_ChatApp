@@ -5,6 +5,7 @@ export type AvatarTone = "blue" | "pink" | "mint" | "violet";
 
 export type Conversation = {
     id: string;
+    isCurrent?: boolean;
     name: string;
     initials: string;
     avatarUrl?: string;

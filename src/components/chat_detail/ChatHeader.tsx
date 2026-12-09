@@ -1,9 +1,9 @@
-import { ChevronLeft, Phone, Search, Video } from "lucide-react";
-import avatar from "../../assets/avatar1.jpg";
+import { ChevronLeft, Palette, Phone, Search, Video } from "lucide-react";
 import "./ChatHeader.css";
 
 type ChatHeaderProps = {
     name?: string;
+    isGroup: boolean;
     onBack?: () => void;
     online?: boolean;
     searchOpen: boolean;
@@ -13,6 +13,7 @@ type ChatHeaderProps = {
 
 export default function ChatHeader({
                                        name,
+                                       isGroup,
                                        onBack,
                                        online,
                                        searchOpen,
@@ -31,11 +32,12 @@ export default function ChatHeader({
                     <ChevronLeft size={28} />
                 </button>
 
-                <img
-                    src={avatar}
-                    alt="Avatar"
-                    className="header-avatar"
-                />
+                <span
+                    className={`header-avatar header-avatar--${isGroup ? "group" : "direct"}`}
+                    aria-hidden="true"
+                >
+                    {isGroup ? <Palette size={24} /> : name?.slice(0, 2).toUpperCase()}
+                </span>
 
                 <div className="header-user-info">
                     <span className="user-name">
