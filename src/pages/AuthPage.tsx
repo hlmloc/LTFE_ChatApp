@@ -10,8 +10,8 @@ import "../components/auth/Auth.css";
 
 function AuthPage() {
     const [isLogin, setIsLogin] = useState(true);
-    const isAuthenticated = useSelector(
-        (state: RootState) => state.auth.isAuthenticated
+    const { isAuthenticated, sessionExpired } = useSelector(
+        (state: RootState) => state.auth
     );
 
     if (isAuthenticated || authSessionManager.hasSavedSession()) {
@@ -47,6 +47,9 @@ function AuthPage() {
 
                     <div className="auth-main__content">
                         <h1>{isLogin ? "Đăng nhập" : "Tạo tài khoản"}</h1>
+                        {isLogin && sessionExpired && (
+                            <p className="form-error" role="status">Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.</p>
+                        )}
                         {isLogin ? <Login /> : <Register />}
                         <p className="auth-main__switch">
                             {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}

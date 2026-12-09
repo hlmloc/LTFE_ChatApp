@@ -21,6 +21,11 @@ export class ServerProtocolError extends Error {
 
 type AuthEvent = Extract<ChatEvent, "REGISTER" | "LOGIN" | "RE_LOGIN" | "LOGOUT">;
 
+function isRejectedSession(message: string): boolean {
+    return /session expired/i.test(message) ||
+        /^re-login error,\s*code error or you are overtime to relogin!?$/i.test(message.trim());
+}
+
 class AuthService {
     private activeRequest: AuthEvent | null = null;
 
@@ -62,7 +67,10 @@ class AuthService {
                 unsubscribers.push(
                     webSocketService.subscribe("AUTH", (response) => {
                         if (response.status === "error") {
-                            finish(undefined, new Error(response.mes || "Server từ chối xác thực"));
+                            const message = response.mes || "Server từ chối xác thực";
+                            finish(undefined, event === "RE_LOGIN" && isRejectedSession(message)
+                                ? new SessionExpiredError(message)
+                                : new Error(message));
                         }
                     })
                 );
@@ -136,7 +144,7 @@ class AuthService {
         if (response.status !== "success") {
             const message = response.mes || "Không thể khôi phục phiên";
 
-            if (/session expired/i.test(message)) {
+            if (isRejectedSession(message)) {
                 throw new SessionExpiredError(message);
             }
 

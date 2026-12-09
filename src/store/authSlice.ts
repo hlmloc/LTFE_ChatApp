@@ -7,6 +7,7 @@ type AuthState = {
     reLoginCode: string | null;
     isAuthenticated: boolean;
     isRestoring: boolean;
+    sessionExpired: boolean;
     connectionStatus: ConnectionStatus;
 };
 
@@ -15,6 +16,7 @@ const initialState: AuthState = {
     reLoginCode: null,
     isAuthenticated: false,
     isRestoring: true,
+    sessionExpired: false,
     connectionStatus: "disconnected"
 };
 
@@ -29,6 +31,7 @@ const authSlice = createSlice({
             state.username = action.payload.username;
             state.reLoginCode = action.payload.reLoginCode;
             state.isAuthenticated = true;
+            state.sessionExpired = false;
             state.isRestoring = false;
             state.connectionStatus = "connected";
         },
@@ -45,8 +48,14 @@ const authSlice = createSlice({
         restoreFinished: (state) => {
             state.isRestoring = false;
         },
+        expireSession: () => ({
+            ...initialState,
+            isRestoring: false,
+            sessionExpired: true
+        }),
         clearAuth: (state) => {
             state.username = null;
+            state.sessionExpired = false;
             state.reLoginCode = null;
             state.isAuthenticated = false;
             state.isRestoring = false;
@@ -60,7 +69,8 @@ export const {
     restoreStarted,
     connectionChanged,
     restoreFinished,
-    clearAuth
+    clearAuth,
+    expireSession
 } = authSlice.actions;
 
 export default authSlice.reducer;

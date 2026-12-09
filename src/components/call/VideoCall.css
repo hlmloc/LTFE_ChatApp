@@ -1,5 +1,6 @@
 .video-call {
-    width: min(580px, calc(100% - 32px));
+    box-sizing: border-box;
+    width: min(760px, calc(100% - 32px));
     max-height: calc(100dvh - 32px);
     margin: auto;
     padding: 20px;
@@ -113,8 +114,9 @@
 }
 
 @media (max-width: 480px) {
-    .video-call { padding: 14px; }
-    .video-call__stage { min-height: 200px; }
+    .video-call { width: calc(100% - 16px); padding: 12px; border-radius: 16px; }
+    .video-call__stage { min-height: 180px; padding: 12px 8px; gap: 8px; }
+    .video-call__controls { gap: 10px; margin-top: 14px; }
 }
 
 .video-call__preview {
@@ -153,49 +155,113 @@
     background: #8c3443;
 }
 
-.video-call__stage .video-call__error {
-    color: #fecaca;
+.video-call__accept {
+    width: 64px;
+    border-radius: 24px;
+    background: #16a34a;
 }
 
-.video-call__signaling {
-    margin-top: 14px;
-    padding: 12px;
-    border: 1px solid #414352;
-    border-radius: 12px;
-    font-size: 13px;
-    overflow-wrap: anywhere;
+.video-call__accept:hover {
+    background: #15803d;
 }
 
-.video-call__signaling summary {
-    cursor: pointer;
-    font-weight: 600;
-}
 
-.video-call__signaling label {
+.video-call__media {
+    position: relative;
     display: grid;
-    gap: 6px;
-    margin-top: 12px;
-}
-
-.video-call__signaling input {
-    min-width: 0;
+    place-items: center;
     width: 100%;
-    padding: 8px;
-    border: 1px solid #515369;
-    border-radius: 8px;
+    min-height: 160px;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
     background: #181923;
-    color: inherit;
-    font: inherit;
+    overflow: hidden;
 }
 
-.video-call__signaling-actions {
+.video-call__remote {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.video-call__local {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: grid;
+    place-items: center;
+    width: 30%;
+    aspect-ratio: 4 / 3;
+    border: 1px solid #515369;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #303241;
+}
+
+.video-call__local[hidden],
+.video-call__remote[hidden] {
+    display: none;
+}
+
+.video-call__local .video-call__preview {
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+}
+
+.video-call__media .video-call__start {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+}
+
+
+.video-call__remote--off {
+    opacity: 0;
+}
+
+.video-call__status,
+.video-call__peer-devices {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
     gap: 8px;
-    margin-top: 10px;
 }
 
-.video-call__signaling p {
-    margin-top: 8px;
-    color: #c5c5d4;
+.video-call__duration {
+    color: #e2dfff;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.video-call__peer-devices {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+}
+
+.video-call__peer-devices span {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: rgba(32, 33, 46, 0.85);
+}
+
+.video-call__peer-devices .video-call__peer-device--off {
+    color: #fecaca;
+    background: #8c3443;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+    .video-call {
+        max-height: calc(100dvh - 16px);
+    }
+
+    .video-call__media {
+        max-height: 48dvh;
+    }
 }

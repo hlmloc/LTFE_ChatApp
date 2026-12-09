@@ -13,6 +13,8 @@ import { roomService } from "../services/RoomService";
 import type { RootState } from "../store/Store";
 import type { ChatFilter, Conversation } from "../types/chat";
 import ChatDetail from "./ChatDetail";
+import VideoCall from "../components/call/VideoCall";
+import { useVideoCall } from "../hooks/useVideoCall";
 import {
     useConversationPreviews,
     type ConversationPreview,
@@ -91,6 +93,7 @@ export default function ChatsPage() {
     const navigate = useNavigate();
     const { username, isAuthenticated, connectionStatus } = useSelector((state: RootState) => state.auth);
     const connected = isAuthenticated && connectionStatus === "connected";
+    const videoCall = useVideoCall(username);
     const [reload, setReload] = useState(0);
     const [list, setList] = useState({ version: -1, items: [] as ChatListItem[], error: "" });
     const [roomChanges, setRoomChanges] = useState(new Map<string, boolean>());
@@ -343,7 +346,8 @@ export default function ChatsPage() {
                             )}
                             <div className="inbox-chat-body">
                                 <ChatDetail key={selected.id} conversationId={selected.id} name={selected.name}
-                                            type={selected.type} onBack={() => setSelected(null)} />
+                                            type={selected.type} onBack={() => setSelected(null)}
+                                            onVideoCall={selected.type === "direct" ? () => videoCall.invite(selected.name) : undefined} />
                             </div>
                         </>
                     ) : <p className="inbox-placeholder">Chọn một cuộc trò chuyện để xem tin nhắn.</p>}
@@ -351,13 +355,21 @@ export default function ChatsPage() {
             </main>
 
             <BottomNavigation onUnavailable={page => setNotice(`Trang ${page} đang được phát triển.`)} />
-            {notice && (
+            {(notice || videoCall.notice) && (
                 <div className="inbox-toast" role="status">
-                    <span>{notice}</span>
-                    <button type="button" className="inbox-icon" aria-label="Đóng thông báo" onClick={() => setNotice("")}>
+                    <span>{videoCall.notice || notice}</span>
+                    <button type="button" className="inbox-icon" aria-label="Đóng thông báo" onClick={() => { setNotice(""); videoCall.clearNotice(); }}>
                         <X size={18} aria-hidden="true" />
                     </button>
                 </div>
+            )}
+
+            {videoCall.call && (
+                <VideoCall key={videoCall.call.id} peerName={videoCall.call.peer} status={videoCall.call.status}
+                           mediaStatus={videoCall.mediaStatus} localStream={videoCall.localStream} remoteStream={videoCall.remoteStream}
+                           connectedAt={videoCall.connectedAt} remoteDevices={videoCall.remoteDevices}
+                           devices={videoCall.devices} deviceNotice={videoCall.deviceNotice} onToggleDevice={videoCall.toggleDevice}
+                           onAccept={videoCall.accept} onClose={videoCall.closeCall} />
             )}
 
             <dialog ref={dialog} className="inbox-dialog" aria-labelledby="inbox-dialog-title"
