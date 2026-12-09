@@ -367,6 +367,7 @@ export default function ChatsPage() {
             {videoCall.call && (
                 <VideoCall key={videoCall.call.id} peerName={videoCall.call.peer} status={videoCall.call.status}
                            mediaStatus={videoCall.mediaStatus} localStream={videoCall.localStream} remoteStream={videoCall.remoteStream}
+                           connectedAt={videoCall.connectedAt} remoteDevices={videoCall.remoteDevices}
                            devices={videoCall.devices} deviceNotice={videoCall.deviceNotice} onToggleDevice={videoCall.toggleDevice}
                            onAccept={videoCall.accept} onClose={videoCall.closeCall} />
             )}

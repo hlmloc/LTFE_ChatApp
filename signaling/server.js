@@ -5,7 +5,7 @@ const port = Number(process.env.SIGNALING_PORT || 3001);
 const server = new WebSocketServer({ host, port, maxPayload: 64 * 1024 });
 const clients = new Map();
 const alive = new Set();
-const signalTypes = new Set(["invite", "accept", "reject", "cancel", "end", "offer", "answer", "ice"]);
+const signalTypes = new Set(["invite", "accept", "reject", "cancel", "end", "missed", "device", "offer", "answer", "ice"]);
 
 function send(socket, message) {
     if (socket.readyState === WebSocket.OPEN) {
@@ -17,6 +17,9 @@ function validPayload(data) {
     if (data.type === "offer" || data.type === "answer") {
         return data.description?.type === data.type &&
             typeof data.description.sdp === "string" && data.description.sdp.length > 0;
+    }
+    if (data.type === "device") {
+        return (data.kind === "audio" || data.kind === "video") && typeof data.enabled === "boolean";
     }
     if (data.type === "ice") {
         const candidate = data.candidate;
@@ -97,6 +100,7 @@ server.on("connection", socket => {
                 to: data.to,
                 ...(data.type === "offer" || data.type === "answer" ? { description: data.description } : {}),
                 ...(data.type === "ice" ? { candidate: data.candidate } : {}),
+                ...(data.type === "device" ? { kind: data.kind, enabled: data.enabled } : {}),
             },
         });
     });
