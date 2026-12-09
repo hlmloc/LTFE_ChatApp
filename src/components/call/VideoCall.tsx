@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, PhoneOff, UserRound, Video, VideoOff, X } from "lucide-react";
-import SignalingPanel from "./SignalingPanel";
+import { Mic, MicOff, Phone, PhoneOff, UserRound, Video, VideoOff, X } from "lucide-react";
+import type { CallStatus } from "../../hooks/useVideoCall";
 import "./VideoCall.css";
 
 type VideoCallProps = {
     peerName: string;
+    status: CallStatus;
+    onAccept: () => void;
     onClose: () => void;
 };
 
@@ -17,7 +19,7 @@ function mediaErrorMessage(error: unknown): string {
     return "Không thể mở camera và microphone. Vui lòng thử lại.";
 }
 
-export default function VideoCall({ peerName, onClose }: VideoCallProps) {
+export default function VideoCall({ peerName, status, onAccept, onClose }: VideoCallProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
@@ -90,7 +92,7 @@ export default function VideoCall({ peerName, onClose }: VideoCallProps) {
         <dialog
             ref={dialogRef}
             className="video-call"
-            aria-label="Chuẩn bị cuộc gọi video"
+            aria-label="Cuộc gọi video"
             onCancel={event => {
                 event.preventDefault();
                 onClose();
@@ -107,31 +109,39 @@ export default function VideoCall({ peerName, onClose }: VideoCallProps) {
             </header>
             <div className="video-call__stage">
                 <h2>{peerName}</h2>
-                <p>Chuẩn bị cuộc gọi...</p>
+                <p role="status">{status === "incoming" ? "Cuộc gọi đến" : status === "outgoing" ? "Đang gọi..." : "Đã chấp nhận cuộc gọi"}</p>
                 {stream && (
                     <video ref={videoRef} className="video-call__preview" autoPlay muted playsInline hidden={!cameraEnabled} aria-label="Camera của bạn" />
                 )}
                 {(!stream || !cameraEnabled) && (
                     <div className="video-call__avatar"><UserRound size={38} aria-hidden="true" /></div>
                 )}
-                {!stream && (
+                {!stream && status !== "incoming" && (
                     <button type="button" className="video-call__start" disabled={loading} onClick={() => void startMedia()}>
                         {loading ? "Đang chờ quyền thiết bị..." : "Bật camera và microphone"}
                     </button>
                 )}
                 {error && <p className="video-call__error" role="alert">{error}</p>}
             </div>
-            <SignalingPanel />
             <div className="video-call__controls">
-                <button type="button" className={`video-call__control${!micEnabled ? " video-call__control--off" : ""}`} disabled={!stream} aria-label={micEnabled ? "Tắt microphone" : "Bật microphone"} title={micEnabled ? "Tắt microphone" : "Bật microphone"} onClick={toggleMic}>
-                    {micEnabled ? <Mic size={22} /> : <MicOff size={22} />}
-                </button>
-                <button type="button" className={`video-call__control${!cameraEnabled ? " video-call__control--off" : ""}`} disabled={!stream} aria-label={cameraEnabled ? "Tắt camera" : "Bật camera"} title={cameraEnabled ? "Tắt camera" : "Bật camera"} onClick={toggleCamera}>
-                    {cameraEnabled ? <Video size={22} /> : <VideoOff size={22} />}
-                </button>
-                <button type="button" className="video-call__control video-call__end" aria-label="Hủy cuộc gọi" title="Hủy cuộc gọi" onClick={onClose}>
+                {status !== "incoming" && (
+                    <>
+                        <button type="button" className={`video-call__control${!micEnabled ? " video-call__control--off" : ""}`} disabled={!stream} aria-label={micEnabled ? "Tắt microphone" : "Bật microphone"} title={micEnabled ? "Tắt microphone" : "Bật microphone"} onClick={toggleMic}>
+                            {micEnabled ? <Mic size={22} /> : <MicOff size={22} />}
+                        </button>
+                        <button type="button" className={`video-call__control${!cameraEnabled ? " video-call__control--off" : ""}`} disabled={!stream} aria-label={cameraEnabled ? "Tắt camera" : "Bật camera"} title={cameraEnabled ? "Tắt camera" : "Bật camera"} onClick={toggleCamera}>
+                            {cameraEnabled ? <Video size={22} /> : <VideoOff size={22} />}
+                        </button>
+                    </>
+                )}
+                <button type="button" className="video-call__control video-call__end" aria-label={status === "incoming" ? "Từ chối cuộc gọi" : status === "accepted" ? "Kết thúc cuộc gọi" : "Hủy cuộc gọi"} title={status === "incoming" ? "Từ chối cuộc gọi" : status === "accepted" ? "Kết thúc cuộc gọi" : "Hủy cuộc gọi"} onClick={onClose}>
                     <PhoneOff size={22} />
                 </button>
+                {status === "incoming" && (
+                    <button type="button" className="video-call__control video-call__accept" aria-label="Chấp nhận cuộc gọi" title="Chấp nhận cuộc gọi" onClick={onAccept}>
+                        <Phone size={22} />
+                    </button>
+                )}
             </div>
         </dialog>
     );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronDown, Copy, LogIn, LogOut, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
+import { ChevronDown, Copy, LogIn, LogOut, MessageCircle, RefreshCw, SquarePen, UsersRound, Video, X } from "lucide-react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
@@ -13,6 +13,9 @@ import { roomService } from "../services/RoomService";
 import type { RootState } from "../store/Store";
 import type { ChatFilter, Conversation } from "../types/chat";
 import ChatDetail from "./ChatDetail";
+import VideoCall from "../components/call/VideoCall";
+import SignalingPanel from "../components/call/SignalingPanel";
+import { useVideoCall } from "../hooks/useVideoCall";
 import {
     useConversationPreviews,
     type ConversationPreview,
@@ -91,6 +94,8 @@ export default function ChatsPage() {
     const navigate = useNavigate();
     const { username, isAuthenticated, connectionStatus } = useSelector((state: RootState) => state.auth);
     const connected = isAuthenticated && connectionStatus === "connected";
+    const videoCall = useVideoCall(username);
+    const [callSettingsOpen, setCallSettingsOpen] = useState(false);
     const [reload, setReload] = useState(0);
     const [list, setList] = useState({ version: -1, items: [] as ChatListItem[], error: "" });
     const [roomChanges, setRoomChanges] = useState(new Map<string, boolean>());
@@ -136,6 +141,10 @@ export default function ChatsPage() {
         document.addEventListener("pointerdown", closeOutside);
         return () => document.removeEventListener("pointerdown", closeOutside);
     }, []);
+
+    useEffect(() => {
+        if (videoCall.call) setCallSettingsOpen(false);
+    }, [videoCall.call]);
 
     const loading = connected && list.version !== reload;
     const listError = loading ? "" : list.error;
@@ -286,6 +295,13 @@ export default function ChatsPage() {
                             </summary>
                             <div className="inbox-menu__panel">
                                 <span className="inbox-connection">{connected ? "Đã kết nối" : "Mất kết nối"}</span>
+                                <button type="button" onClick={() => {
+                                    if (accountMenu.current) accountMenu.current.open = false;
+                                    setCallSettingsOpen(true);
+                                }}>
+                                    <Video size={17} aria-hidden="true" />
+                                    Kết nối gọi video
+                                </button>
                                 <button type="button" onClick={logout} disabled={loggingOut}>
                                     <LogOut size={17} aria-hidden="true" />
                                     {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
@@ -343,7 +359,8 @@ export default function ChatsPage() {
                             )}
                             <div className="inbox-chat-body">
                                 <ChatDetail key={selected.id} conversationId={selected.id} name={selected.name}
-                                            type={selected.type} onBack={() => setSelected(null)} />
+                                            type={selected.type} onBack={() => setSelected(null)}
+                                            onVideoCall={selected.type === "direct" ? () => videoCall.invite(selected.name) : undefined} />
                             </div>
                         </>
                     ) : <p className="inbox-placeholder">Chọn một cuộc trò chuyện để xem tin nhắn.</p>}
@@ -351,13 +368,23 @@ export default function ChatsPage() {
             </main>
 
             <BottomNavigation onUnavailable={page => setNotice(`Trang ${page} đang được phát triển.`)} />
-            {notice && (
+            {(notice || (!callSettingsOpen && videoCall.notice)) && (
                 <div className="inbox-toast" role="status">
-                    <span>{notice}</span>
-                    <button type="button" className="inbox-icon" aria-label="Đóng thông báo" onClick={() => setNotice("")}>
+                    <span>{(!callSettingsOpen && videoCall.notice) || notice}</span>
+                    <button type="button" className="inbox-icon" aria-label="Đóng thông báo" onClick={() => { setNotice(""); videoCall.clearNotice(); }}>
                         <X size={18} aria-hidden="true" />
                     </button>
                 </div>
+            )}
+
+            {callSettingsOpen && !videoCall.call && (
+                <SignalingPanel endpoint={videoCall.endpoint} status={videoCall.status} peers={videoCall.peers} notice={videoCall.notice}
+                                onConnect={videoCall.connect} onDisconnect={videoCall.disconnect}
+                                onClose={() => setCallSettingsOpen(false)} />
+            )}
+            {videoCall.call && (
+                <VideoCall key={videoCall.call.id} peerName={videoCall.call.peer} status={videoCall.call.status}
+                           onAccept={videoCall.accept} onClose={videoCall.closeCall} />
             )}
 
             <dialog ref={dialog} className="inbox-dialog" aria-labelledby="inbox-dialog-title"

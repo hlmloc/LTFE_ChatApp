@@ -5,7 +5,6 @@ import { useSelector, useDispatch } from "react-redux";
 import MessageList from "../components/chat_detail/MessageList";
 import ChatInput from "../components/chat_detail/ChatInput";
 import ChatHeader from "../components/chat_detail/ChatHeader";
-import VideoCall from "../components/call/VideoCall";
 
 import { conversationService } from "../services/ConversationService";
 import { messageService } from "../services/MessageService";
@@ -31,6 +30,7 @@ type ChatDetailProps = {
     name: string;
     type: "direct" | "group";
     onBack?: () => void;
+    onVideoCall?: () => void;
 };
 
 type EditDraft = {
@@ -45,6 +45,7 @@ export default function ChatDetail({
                                        name,
                                        type,
                                        onBack,
+                                       onVideoCall,
                                    }: ChatDetailProps) {
     const dispatch = useDispatch<AppDispatch>();
 
@@ -54,7 +55,6 @@ export default function ChatDetail({
     const draftKey = getDraftKey(username, type, name);
     const [online, setOnline] = useState<boolean>();
     const [searchOpen, setSearchOpen] = useState(false);
-    const [videoCallOpen, setVideoCallOpen] = useState(false);
     const [messageQuery, setMessageQuery] = useState("");
     const [replyTo, setReplyTo] = useState<ReplyTarget>();
     const [editDraft, setEditDraft] = useState<EditDraft>();
@@ -343,12 +343,8 @@ export default function ChatDetail({
                 onBack={onBack}
                 searchOpen={searchOpen}
                 onSearchToggle={() => searchOpen ? closeSearch() : setSearchOpen(true)}
-                onVideoCall={type === "direct" ? () => setVideoCallOpen(true) : undefined}
+                onVideoCall={type === "direct" ? onVideoCall : undefined}
             />
-
-            {type === "direct" && videoCallOpen && (
-                <VideoCall peerName={name} onClose={() => setVideoCallOpen(false)} />
-            )}
 
             <MessageList
                 peerName={type === "direct" ? name : undefined}
