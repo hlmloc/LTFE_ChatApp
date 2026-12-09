@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 
@@ -11,14 +11,16 @@ import { messageService } from "../services/MessageService";
 import { roomService } from "../services/RoomService";
 import {
     setMessages,
+    prependMessages,
     setMessagesLoading,
+    setMessagesLoadingMore,
     setMessagesError,
     clearMessages,
     addMessage,
 } from "../store/slice/messageSlice";
 import { webSocketService } from "../services/WebSocketService";
 import type { RootState, AppDispatch } from "../store/Store";
-import type { UploadedImage ,  UploadedVoice} from "../services/MediaService";
+import type { UploadedImage, UploadedVoice } from "../services/MediaService";
 import { getEditTargetId, type DisplayMessage, type ReplyTarget } from "../data/messageProtocol";
 import { parseStickerMessage } from "../data/stickers";
 import { getDraftKey } from "../data/messageDrafts";
@@ -52,12 +54,17 @@ export default function ChatDetail({
     const username = useSelector(
         (state: RootState) => state.auth.username
     );
+    const { loading, loadingMore, page, hasMore } = useSelector(
+        (state: RootState) => state.messages
+    );
     const draftKey = getDraftKey(username, type, name);
     const [online, setOnline] = useState<boolean>();
     const [searchOpen, setSearchOpen] = useState(false);
     const [messageQuery, setMessageQuery] = useState("");
     const [replyTo, setReplyTo] = useState<ReplyTarget>();
     const [editDraft, setEditDraft] = useState<EditDraft>();
+    const activeChatRef = useRef(`${type}:${name}`);
+    activeChatRef.current = `${type}:${name}`;
 
     function closeSearch() {
         setSearchOpen(false);
@@ -87,6 +94,7 @@ export default function ChatDetail({
         dispatch(addMessage(message));
         setReplyTo(current => current === replyTo ? undefined : current);
     };
+
     const handleSendImage = async (image: UploadedImage) => {
         if (!username) {
             throw new Error("Không tìm thấy tài khoản đăng nhập");
@@ -209,6 +217,35 @@ export default function ChatDetail({
         }
     }
 
+    const handleLoadMoreMessages = useCallback(async () => {
+        if (loading || loadingMore || !hasMore) return;
+
+        const nextPage = page + 1;
+        const requestKey = `${type}:${name}`;
+        dispatch(setMessagesLoadingMore(true));
+
+        try {
+            const olderMessages =
+                type === "direct"
+                    ? await messageService.getPeopleChatMessages(name, nextPage)
+                    : await messageService.getRoomChatMessages(name, nextPage);
+
+            if (activeChatRef.current !== requestKey) return;
+
+            dispatch(
+                prependMessages({
+                    chatName: name,
+                    messages: [...olderMessages].reverse(),
+                    page: nextPage,
+                })
+            );
+        } catch {
+            if (activeChatRef.current === requestKey) {
+                dispatch(setMessagesLoadingMore(false));
+            }
+        }
+    }, [loading, loadingMore, hasMore, page, type, name, dispatch]);
+
     useEffect(() => {
         let isActive = true;
 
@@ -320,6 +357,7 @@ export default function ChatDetail({
             unsubscribe();
         };
     }, [username, name, type, dispatch]);
+
     useEffect(() => {
         if (type !== "direct") return;
 
@@ -331,6 +369,7 @@ export default function ChatDetail({
 
         return () => { active = false; };
     }, [name, type]);
+
     return (
         <div
             className="chat-detail-container"
@@ -352,6 +391,9 @@ export default function ChatDetail({
                 searchQuery={messageQuery}
                 onSearchChange={setMessageQuery}
                 onCloseSearch={closeSearch}
+                loadingMore={loadingMore}
+                hasMore={hasMore}
+                onLoadMore={handleLoadMoreMessages}
                 onEdit={handleStartEditing}
                 onReply={handleReplyMessage}
                 onRecall={handleRecallMessage}

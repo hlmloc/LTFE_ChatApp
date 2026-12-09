@@ -20,6 +20,9 @@ type MessageListProps = {
     onSearchChange: (value: string) => void;
     onCloseSearch: () => void;
     peerName?: string;
+    loadingMore?: boolean;
+    hasMore?: boolean;
+    onLoadMore?: () => void;
     onEdit: (message: DisplayMessage) => void;
     onReply: (message: DisplayMessage) => void;
     onRecall: (message: DisplayMessage) => void;
@@ -48,6 +51,9 @@ export default function MessageList({
                                         onSearchChange,
                                         onCloseSearch,
                                         peerName,
+                                        loadingMore = false,
+                                        hasMore = false,
+                                        onLoadMore,
                                         onEdit,
                                         onReply,
                                         onRecall,
@@ -87,6 +93,8 @@ export default function MessageList({
     const contentRef = useRef<HTMLDivElement>(null);
     const openActionsRef = useRef<HTMLDivElement>(null);
     const followLatest = useRef(true);
+    const scrollSnapshotRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
+    const prevItemsLengthRef = useRef(0);
     const [showLatest, setShowLatest] = useState(false);
 
     const syncScroll = useCallback(() => {
@@ -95,11 +103,12 @@ export default function MessageList({
 
         if (loading || error) {
             followLatest.current = true;
+            scrollSnapshotRef.current = null;
             setShowLatest(false);
             return;
         }
 
-        if (searchOpen) {
+        if (searchOpen || loadingMore) {
             followLatest.current = false;
             return;
         }
@@ -107,11 +116,31 @@ export default function MessageList({
         if (followLatest.current) list.scrollTop = list.scrollHeight;
         followLatest.current = isNearBottom(list);
         setShowLatest(!followLatest.current);
-    }, [loading, error, searchOpen]);
+    }, [loading, loadingMore, error, searchOpen]);
 
     useLayoutEffect(() => {
+        const list = listRef.current;
+
+        if (
+            list &&
+            scrollSnapshotRef.current &&
+            !loadingMore &&
+            items.length > prevItemsLengthRef.current
+        ) {
+            const delta = list.scrollHeight - scrollSnapshotRef.current.scrollHeight;
+            if (delta > 0) {
+                list.scrollTop = scrollSnapshotRef.current.scrollTop + delta;
+            }
+            scrollSnapshotRef.current = null;
+            followLatest.current = isNearBottom(list);
+            setShowLatest(!followLatest.current);
+            prevItemsLengthRef.current = items.length;
+            return;
+        }
+
+        prevItemsLengthRef.current = items.length;
         syncScroll();
-    }, [items, syncScroll]);
+    }, [items, loadingMore, syncScroll]);
 
     useLayoutEffect(() => {
         const list = listRef.current;
@@ -123,6 +152,30 @@ export default function MessageList({
         observer.observe(content);
         return () => observer.disconnect();
     }, [syncScroll]);
+
+    useEffect(() => {
+        const list = listRef.current;
+        if (
+            !list ||
+            loading ||
+            loadingMore ||
+            !hasMore ||
+            error ||
+            searchOpen ||
+            !onLoadMore ||
+            items.length === 0
+        ) {
+            return;
+        }
+
+        if (list.scrollHeight <= list.clientHeight + 80) {
+            scrollSnapshotRef.current = {
+                scrollHeight: list.scrollHeight,
+                scrollTop: list.scrollTop,
+            };
+            onLoadMore();
+        }
+    }, [items.length, loading, loadingMore, hasMore, error, searchOpen, onLoadMore]);
 
     useEffect(() => {
         if (!openActionKey) return;
@@ -188,6 +241,15 @@ export default function MessageList({
     function handleScroll() {
         const list = listRef.current;
         if (!list || loading || error || searchOpen) return;
+
+        if (list.scrollTop <= 80 && hasMore && !loadingMore && onLoadMore) {
+            scrollSnapshotRef.current = {
+                scrollHeight: list.scrollHeight,
+                scrollTop: list.scrollTop,
+            };
+            onLoadMore();
+        }
+
         followLatest.current = isNearBottom(list);
         setShowLatest(!followLatest.current);
     }
@@ -259,6 +321,9 @@ export default function MessageList({
             <div className="message-list-wrapper">
                 <div className="message-list-container" ref={listRef} onScroll={handleScroll}>
                     <div className="message-list-content" ref={contentRef}>
+                        {loadingMore && (
+                            <p className="message-load-more">Đang tải tin nhắn cũ hơn...</p>
+                        )}
                         {loading ? <p>Đang tải tin nhắn...</p> : error ? <p>{error}</p> : items.length === 0 ? (
                             <p>Chưa có tin nhắn nào.</p>
                         ) : items.map(({ message, key }, index) => {
