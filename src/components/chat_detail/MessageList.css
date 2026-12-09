@@ -13,6 +13,13 @@
     min-width: 0;
 }
 
+.message-load-more {
+    margin: 0 0 12px;
+    text-align: center;
+    color: #6b7280;
+    font-size: 12px;
+}
+
 .message-scroll-latest {
     position: absolute;
     right: 24px;
@@ -152,7 +159,6 @@
     }
 }
 
-/* Mở lệch ngang sang khoảng trống để không che nút ... của tin trên/dưới */
 .message-actions__panel {
     position: absolute;
     top: 0;
@@ -172,13 +178,11 @@
     right: calc(100% + 6px);
 }
 
-/* Lật lên trên khi tin nhắn nằm sát đáy khung chat */
 .message-actions[data-placement="up"] .message-actions__panel {
     top: auto;
     bottom: 0;
 }
 
-/* Fallback khi tin nhắn quá dài không đủ chỗ mở ngang */
 .message-actions[data-align="edge"] .message-actions__panel {
     left: 0;
     right: auto;
