@@ -2,6 +2,7 @@ import { store } from "../store/Store";
 import {
     clearAuth,
     connectionChanged,
+    expireSession,
     loginSuccess,
     restoreFinished,
     restoreStarted
@@ -201,8 +202,9 @@ class AuthSessionManager {
             if (error instanceof SessionExpiredError) {
                 this.removeSession();
                 this.clearReconnectTimer();
-                store.dispatch(clearAuth());
+                this.reconnectAttempts = 0;
                 webSocketService.disconnect();
+                store.dispatch(expireSession());
                 return;
             }
 
