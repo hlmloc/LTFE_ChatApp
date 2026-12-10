@@ -21,6 +21,14 @@ export type VoiceAttachment = {
     mimeType: string;
     size: number;
 };
+
+export type FileAttachment = {
+    kind: "file";
+    url: string;
+    name: string;
+    mimeType: string;
+    size: number;
+};
 type Packet =
     | {
     kind: "message";
@@ -32,7 +40,7 @@ type Packet =
     | {
     kind: "attachment";
     messageId: string;
-    attachment: ImageAttachment | VoiceAttachment;
+    attachment: ImageAttachment | VoiceAttachment| FileAttachment;
     replyTo?: ReplyTarget;
 }
     | { kind: "seen"; targetId: string }
@@ -45,7 +53,7 @@ export type DisplayMessage = Message & {
     edited?: boolean;
     recalled?: boolean;
     replyTo?: ReplyTarget;
-    attachment?: ImageAttachment | VoiceAttachment;
+    attachment?: ImageAttachment | VoiceAttachment | FileAttachment;
 };
 
 export function getEditTargetId(message: DisplayMessage): string | undefined {
@@ -109,10 +117,20 @@ export function decodeMessage(mes: string): Packet | null {
                 Number.isFinite(attachment.size) &&
                 attachment.size >= 0;
 
+            const isValidFile =
+                attachment?.kind === "file" &&
+                typeof attachment.url === "string" &&
+                attachment.url.startsWith("https://") &&
+                typeof attachment.name === "string" &&
+                attachment.name.trim().length > 0 &&
+                typeof attachment.mimeType === "string" &&
+                typeof attachment.size === "number" &&
+                Number.isFinite(attachment.size) &&
+                attachment.size >= 0;
             if (
                 typeof packet.messageId !== "string" ||
                 !packet.messageId ||
-                (!isValidImage && !isValidVoice)
+                (!isValidImage && !isValidVoice && !isValidFile)
             ) {
                 return null;
             }
