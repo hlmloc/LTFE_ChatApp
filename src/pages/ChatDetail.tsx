@@ -5,6 +5,7 @@ import { useSelector, useDispatch } from "react-redux";
 import MessageList from "../components/chat_detail/MessageList";
 import ChatInput from "../components/chat_detail/ChatInput";
 import ChatHeader from "../components/chat_detail/ChatHeader";
+import ChatInfoSidebar from "../components/chat_detail/ChatInfoSidebar";
 
 import { conversationService } from "../services/ConversationService";
 import { messageService } from "../services/MessageService";
@@ -60,6 +61,7 @@ export default function ChatDetail({
     const draftKey = getDraftKey(username, type, name);
     const [online, setOnline] = useState<boolean>();
     const [searchOpen, setSearchOpen] = useState(false);
+    const [infoOpen, setInfoOpen] = useState(false);
     const [messageQuery, setMessageQuery] = useState("");
     const [replyTo, setReplyTo] = useState<ReplyTarget>();
     const [editDraft, setEditDraft] = useState<EditDraft>();
@@ -359,7 +361,10 @@ export default function ChatDetail({
     }, [username, name, type, dispatch]);
 
     useEffect(() => {
-        if (type !== "direct") return;
+        if (type !== "direct") {
+            setOnline(undefined);
+            return;
+        }
 
         let active = true;
         conversationService.checkUserOnline(name).then(result => {
@@ -372,76 +377,92 @@ export default function ChatDetail({
 
     return (
         <div
-            className="chat-detail-container"
+            className={`chat-detail-container${infoOpen ? " chat-detail-container--split" : ""}`}
             data-conversation-id={conversationId}
         >
-            <ChatHeader
-                name={name}
-                isGroup={type === "group"}
-                online={online}
-                onBack={onBack}
-                searchOpen={searchOpen}
-                onSearchToggle={() => searchOpen ? closeSearch() : setSearchOpen(true)}
-                onVideoCall={type === "direct" ? onVideoCall : undefined}
-            />
+            {/* Cột trái: Toàn bộ khung chat */}
+            <div className="chat-detail-main">
+                <ChatHeader
+                    name={name}
+                    isGroup={type === "group"}
+                    online={online}
+                    onBack={onBack}
+                    searchOpen={searchOpen}
+                    onSearchToggle={() => searchOpen ? closeSearch() : setSearchOpen(true)}
+                    onVideoCall={type === "direct" ? onVideoCall : undefined}
+                    infoOpen={infoOpen}
+                    onInfoToggle={() => setInfoOpen(prev => !prev)}
+                />
 
-            <MessageList
-                peerName={type === "direct" ? name : undefined}
-                searchOpen={searchOpen}
-                searchQuery={messageQuery}
-                onSearchChange={setMessageQuery}
-                onCloseSearch={closeSearch}
-                loadingMore={loadingMore}
-                hasMore={hasMore}
-                onLoadMore={handleLoadMoreMessages}
-                onEdit={handleStartEditing}
-                onReply={handleReplyMessage}
-                onRecall={handleRecallMessage}
-            />
+                <MessageList
+                    peerName={type === "direct" ? name : undefined}
+                    searchOpen={searchOpen}
+                    searchQuery={messageQuery}
+                    onSearchChange={setMessageQuery}
+                    onCloseSearch={closeSearch}
+                    loadingMore={loadingMore}
+                    hasMore={hasMore}
+                    onLoadMore={handleLoadMoreMessages}
+                    onEdit={handleStartEditing}
+                    onReply={handleReplyMessage}
+                    onRecall={handleRecallMessage}
+                />
 
-            {editDraft && (
-                <div className="edit-draft">
-                    <span id="edit-draft-label">Chỉnh sửa tin nhắn</span>
-                    <button
-                        type="button"
-                        aria-label="Hủy chỉnh sửa"
-                        title="Hủy chỉnh sửa"
-                        onClick={() => setEditDraft(undefined)}
-                    >
-                        <X size={18} aria-hidden="true" />
-                    </button>
-                </div>
+                {editDraft && (
+                    <div className="edit-draft">
+                        <span id="edit-draft-label">Chỉnh sửa tin nhắn</span>
+                        <button
+                            type="button"
+                            aria-label="Hủy chỉnh sửa"
+                            title="Hủy chỉnh sửa"
+                            onClick={() => setEditDraft(undefined)}
+                        >
+                            <X size={18} aria-hidden="true" />
+                        </button>
+                    </div>
+                )}
+
+                {!editDraft && replyTo && (
+                    <div className="reply-draft">
+                        <span>Đang trả lời {replyTo.author} · {replyTo.text}</span>
+                        <button
+                            type="button"
+                            aria-label="Hủy trả lời"
+                            title="Hủy trả lời"
+                            onClick={() => setReplyTo(undefined)}>
+                            <X size={18} aria-hidden="true" />
+                        </button>
+                    </div>
+                )}
+
+                <ChatInput
+                    key={draftKey ?? conversationId}
+                    draftKey={draftKey}
+                    onSend={handleSendMessage}
+                    onSendImage={handleSendImage}
+                    onSendVoice={handleSendVoice}
+                    edit={editDraft && {
+                        targetId: editDraft.targetId,
+                        originalText: editDraft.message.mes,
+                        text: editDraft.text,
+                        error: editDraft.error,
+                        onChange: text => setEditDraft({ ...editDraft, text, error: undefined }),
+                        onSave: handleSaveEdit,
+                        onCancel: () => setEditDraft(undefined),
+                    }}
+                />
+            </div>
+
+            {/* Cột phải: Bảng thông tin giống Zalo */}
+            {infoOpen && (
+                <ChatInfoSidebar
+                    name={name}
+                    type={type}
+                    online={online}
+                    onClose={() => setInfoOpen(false)}
+                    onOpenSearch={() => setSearchOpen(true)}
+                />
             )}
-
-            {!editDraft && replyTo && (
-                <div className="reply-draft">
-                    <span>Đang trả lời {replyTo.author} · {replyTo.text}</span>
-                    <button
-                        type="button"
-                        aria-label="Hủy trả lời"
-                        title="Hủy trả lời"
-                        onClick={() => setReplyTo(undefined)}>
-                        <X size={18} aria-hidden="true" />
-                    </button>
-                </div>
-            )}
-
-            <ChatInput
-                key={draftKey ?? conversationId}
-                draftKey={draftKey}
-                onSend={handleSendMessage}
-                onSendImage={handleSendImage}
-                onSendVoice={handleSendVoice}
-                edit={editDraft && {
-                    targetId: editDraft.targetId,
-                    originalText: editDraft.message.mes,
-                    text: editDraft.text,
-                    error: editDraft.error,
-                    onChange: text => setEditDraft({ ...editDraft, text, error: undefined }),
-                    onSave: handleSaveEdit,
-                    onCancel: () => setEditDraft(undefined),
-                }}
-            />
         </div>
     );
 }

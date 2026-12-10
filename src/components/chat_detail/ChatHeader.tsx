@@ -1,4 +1,4 @@
-import { ChevronLeft, Palette, Phone, Search, Video } from "lucide-react";
+import { ChevronLeft, Info, Palette, Phone, Search, Video } from "lucide-react";
 import "./ChatHeader.css";
 
 type ChatHeaderProps = {
@@ -9,6 +9,8 @@ type ChatHeaderProps = {
     searchOpen: boolean;
     onSearchToggle: () => void;
     onVideoCall?: () => void;
+    infoOpen?: boolean;
+    onInfoToggle?: () => void;
 };
 
 export default function ChatHeader({
@@ -19,6 +21,8 @@ export default function ChatHeader({
                                        searchOpen,
                                        onSearchToggle,
                                        onVideoCall,
+                                       infoOpen = false,
+                                       onInfoToggle,
                                    }: ChatHeaderProps) {
     return (
         <div className="chat-header-container">
@@ -75,6 +79,19 @@ export default function ChatHeader({
                 >
                     <Video size={24} />
                 </button>
+
+                {onInfoToggle && (
+                    <button
+                        type="button"
+                        className={`btn-header-icon${infoOpen ? " btn-header-icon--active" : ""}`}
+                        aria-label="Thông tin đoạn chat"
+                        title="Thông tin đoạn chat"
+                        aria-pressed={infoOpen}
+                        onClick={onInfoToggle}
+                    >
+                        <Info size={22} />
+                    </button>
+                )}
             </div>
         </div>
     );
