@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 
 import MessageList from "../components/chat_detail/MessageList";
 import ChatInput from "../components/chat_detail/ChatInput";
 import ChatHeader from "../components/chat_detail/ChatHeader";
-
+import ChatInfoSidebar, {
+    type SidebarFileItem,
+    type SidebarLinkItem,
+    type SidebarMediaItem,
+} from "../components/chat_detail/ChatInfoSidebar";
 import { conversationService } from "../services/ConversationService";
 import { messageService } from "../services/MessageService";
 import { roomService } from "../services/RoomService";
@@ -21,7 +25,12 @@ import {
 import { webSocketService } from "../services/WebSocketService";
 import type { RootState, AppDispatch } from "../store/Store";
 import type { UploadedImage, UploadedVoice } from "../services/MediaService";
-import { getEditTargetId, type DisplayMessage, type ReplyTarget } from "../data/messageProtocol";
+import {
+    getEditTargetId,
+    resolveMessages,
+    type DisplayMessage,
+    type ReplyTarget,
+} from "../data/messageProtocol";
 import { parseStickerMessage } from "../data/stickers";
 import { getDraftKey } from "../data/messageDrafts";
 
@@ -41,7 +50,35 @@ type EditDraft = {
     text: string;
     error?: string;
 };
+const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
 
+function formatShortDate(value?: string): string {
+    if (!value?.trim()) return "";
+    const date = new Date(value.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:)/, "$1T$2"));
+    return Number.isNaN(date.getTime())
+        ? ""
+        : date.toLocaleDateString("vi-VN", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+        });
+}
+
+function formatFileSize(size?: number | string): string | undefined {
+    if (typeof size === "string" && size.trim()) return size;
+    if (typeof size !== "number" || Number.isNaN(size) || size <= 0) return undefined;
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function extractLinkTitle(rawUrl: string): string {
+    try {
+        return new URL(rawUrl).hostname.replace(/^www\./, "");
+    } catch {
+        return rawUrl;
+    }
+}
 export default function ChatDetail({
                                        conversationId,
                                        name,
@@ -54,12 +91,102 @@ export default function ChatDetail({
     const username = useSelector(
         (state: RootState) => state.auth.username
     );
-    const { loading, loadingMore, page, hasMore } = useSelector(
-        (state: RootState) => state.messages
-    );
+    const {
+        messages,
+        currentChatName,
+        loading,
+        loadingMore,
+        page,
+        hasMore,
+    } = useSelector((state: RootState) => state.messages);
+
+    const { mediaItems, fileItems, linkItems } = useMemo(() => {
+        const media: SidebarMediaItem[] = [];
+        const files: SidebarFileItem[] = [];
+        const links: SidebarLinkItem[] = [];
+
+        if (currentChatName !== name) {
+            return { mediaItems: media, fileItems: files, linkItems: links };
+        }
+
+        const visibleMessages = resolveMessages(messages);
+
+        visibleMessages.forEach((msg, index) => {
+            if (msg.recalled) return;
+
+            const baseId = msg.messageId
+                ? `${msg.name}:${msg.messageId}`
+                : `msg:${msg.id}:${index}`;
+            const date = formatShortDate(msg.createAt);
+
+            if (msg.attachment) {
+                const attachment = msg.attachment as {
+                    kind?: string;
+                    url?: string;
+                    src?: string;
+                    imageUrl?: string;
+                    name?: string;
+                    fileName?: string;
+                    size?: number | string;
+                    fileSize?: number | string;
+                };
+
+                const fileUrl = attachment.url ?? attachment.src ?? attachment.imageUrl ?? "";
+
+                if (attachment.kind === "image" && fileUrl) {
+                    media.push({
+                        id: baseId,
+                        url: fileUrl,
+                        sender: msg.name,
+                    });
+                    return;
+                }
+
+                if ((attachment.kind === "file" || attachment.kind === "voice") && fileUrl) {
+                    files.push({
+                        id: baseId,
+                        name:
+                            attachment.fileName ||
+                            attachment.name ||
+                            (attachment.kind === "voice"
+                                ? `Tin nhắn thoại - ${msg.name}`
+                                : "Tệp đính kèm"),
+                        size: formatFileSize(attachment.size ?? attachment.fileSize),
+                        date,
+                        url: fileUrl,
+                    });
+                    return;
+                }
+            }
+
+            if (!msg.mes || parseStickerMessage(msg.mes)) return;
+
+            const matchedUrls = msg.mes.match(URL_REGEX);
+            if (!matchedUrls) return;
+
+            matchedUrls.forEach((rawUrl, urlIdx) => {
+                const cleanUrl = rawUrl.replace(/[.,!?;:)\]]+$/, "");
+                if (!cleanUrl) return;
+
+                links.push({
+                    id: `${baseId}:link:${urlIdx}`,
+                    title: extractLinkTitle(cleanUrl),
+                    url: cleanUrl,
+                    date,
+                });
+            });
+        });
+
+        return {
+            mediaItems: media.reverse(),
+            fileItems: files.reverse(),
+            linkItems: links.reverse(),
+        };
+    }, [messages, currentChatName, name]);
     const draftKey = getDraftKey(username, type, name);
     const [online, setOnline] = useState<boolean>();
     const [searchOpen, setSearchOpen] = useState(false);
+    const [infoOpen, setInfoOpen] = useState(false);
     const [messageQuery, setMessageQuery] = useState("");
     const [replyTo, setReplyTo] = useState<ReplyTarget>();
     const [editDraft, setEditDraft] = useState<EditDraft>();
@@ -359,7 +486,10 @@ export default function ChatDetail({
     }, [username, name, type, dispatch]);
 
     useEffect(() => {
-        if (type !== "direct") return;
+        if (type !== "direct") {
+            setOnline(undefined);
+            return;
+        }
 
         let active = true;
         conversationService.checkUserOnline(name).then(result => {
@@ -372,76 +502,94 @@ export default function ChatDetail({
 
     return (
         <div
-            className="chat-detail-container"
+            className={`chat-detail-container${infoOpen ? " chat-detail-container--split" : ""}`}
             data-conversation-id={conversationId}
         >
-            <ChatHeader
-                name={name}
-                isGroup={type === "group"}
-                online={online}
-                onBack={onBack}
-                searchOpen={searchOpen}
-                onSearchToggle={() => searchOpen ? closeSearch() : setSearchOpen(true)}
-                onVideoCall={type === "direct" ? onVideoCall : undefined}
-            />
+            {/* Cột trái: Toàn bộ khung chat */}
+            <div className="chat-detail-main">
+                <ChatHeader
+                    name={name}
+                    isGroup={type === "group"}
+                    online={online}
+                    onBack={onBack}
+                    searchOpen={searchOpen}
+                    onSearchToggle={() => searchOpen ? closeSearch() : setSearchOpen(true)}
+                    onVideoCall={type === "direct" ? onVideoCall : undefined}
+                    infoOpen={infoOpen}
+                    onInfoToggle={() => setInfoOpen(prev => !prev)}
+                />
 
-            <MessageList
-                peerName={type === "direct" ? name : undefined}
-                searchOpen={searchOpen}
-                searchQuery={messageQuery}
-                onSearchChange={setMessageQuery}
-                onCloseSearch={closeSearch}
-                loadingMore={loadingMore}
-                hasMore={hasMore}
-                onLoadMore={handleLoadMoreMessages}
-                onEdit={handleStartEditing}
-                onReply={handleReplyMessage}
-                onRecall={handleRecallMessage}
-            />
+                <MessageList
+                    peerName={type === "direct" ? name : undefined}
+                    searchOpen={searchOpen}
+                    searchQuery={messageQuery}
+                    onSearchChange={setMessageQuery}
+                    onCloseSearch={closeSearch}
+                    loadingMore={loadingMore}
+                    hasMore={hasMore}
+                    onLoadMore={handleLoadMoreMessages}
+                    onEdit={handleStartEditing}
+                    onReply={handleReplyMessage}
+                    onRecall={handleRecallMessage}
+                />
 
-            {editDraft && (
-                <div className="edit-draft">
-                    <span id="edit-draft-label">Chỉnh sửa tin nhắn</span>
-                    <button
-                        type="button"
-                        aria-label="Hủy chỉnh sửa"
-                        title="Hủy chỉnh sửa"
-                        onClick={() => setEditDraft(undefined)}
-                    >
-                        <X size={18} aria-hidden="true" />
-                    </button>
-                </div>
+                {editDraft && (
+                    <div className="edit-draft">
+                        <span id="edit-draft-label">Chỉnh sửa tin nhắn</span>
+                        <button
+                            type="button"
+                            aria-label="Hủy chỉnh sửa"
+                            title="Hủy chỉnh sửa"
+                            onClick={() => setEditDraft(undefined)}
+                        >
+                            <X size={18} aria-hidden="true" />
+                        </button>
+                    </div>
+                )}
+
+                {!editDraft && replyTo && (
+                    <div className="reply-draft">
+                        <span>Đang trả lời {replyTo.author} · {replyTo.text}</span>
+                        <button
+                            type="button"
+                            aria-label="Hủy trả lời"
+                            title="Hủy trả lời"
+                            onClick={() => setReplyTo(undefined)}>
+                            <X size={18} aria-hidden="true" />
+                        </button>
+                    </div>
+                )}
+
+                <ChatInput
+                    key={draftKey ?? conversationId}
+                    draftKey={draftKey}
+                    onSend={handleSendMessage}
+                    onSendImage={handleSendImage}
+                    onSendVoice={handleSendVoice}
+                    edit={editDraft && {
+                        targetId: editDraft.targetId,
+                        originalText: editDraft.message.mes,
+                        text: editDraft.text,
+                        error: editDraft.error,
+                        onChange: text => setEditDraft({ ...editDraft, text, error: undefined }),
+                        onSave: handleSaveEdit,
+                        onCancel: () => setEditDraft(undefined),
+                    }}
+                />
+            </div>
+
+            {infoOpen && (
+                <ChatInfoSidebar
+                    name={name}
+                    type={type}
+                    online={online}
+                    mediaItems={mediaItems}
+                    fileItems={fileItems}
+                    linkItems={linkItems}
+                    onClose={() => setInfoOpen(false)}
+                    onOpenSearch={() => setSearchOpen(true)}
+                />
             )}
-
-            {!editDraft && replyTo && (
-                <div className="reply-draft">
-                    <span>Đang trả lời {replyTo.author} · {replyTo.text}</span>
-                    <button
-                        type="button"
-                        aria-label="Hủy trả lời"
-                        title="Hủy trả lời"
-                        onClick={() => setReplyTo(undefined)}>
-                        <X size={18} aria-hidden="true" />
-                    </button>
-                </div>
-            )}
-
-            <ChatInput
-                key={draftKey ?? conversationId}
-                draftKey={draftKey}
-                onSend={handleSendMessage}
-                onSendImage={handleSendImage}
-                onSendVoice={handleSendVoice}
-                edit={editDraft && {
-                    targetId: editDraft.targetId,
-                    originalText: editDraft.message.mes,
-                    text: editDraft.text,
-                    error: editDraft.error,
-                    onChange: text => setEditDraft({ ...editDraft, text, error: undefined }),
-                    onSave: handleSaveEdit,
-                    onCancel: () => setEditDraft(undefined),
-                }}
-            />
         </div>
     );
 }
