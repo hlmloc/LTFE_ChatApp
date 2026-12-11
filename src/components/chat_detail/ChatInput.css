@@ -381,3 +381,18 @@
     opacity: 0.6;
     cursor: not-allowed;
 }
+.file-upload-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    color: #65676b;
+    font-size: 13px;
+    overflow: hidden;
+}
+
+.file-upload-status span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
