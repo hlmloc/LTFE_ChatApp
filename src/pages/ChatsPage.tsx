@@ -11,6 +11,7 @@ import { roomService } from "../services/RoomService";
 import type { RootState } from "../store/Store";
 import type { ChatFilter, Conversation } from "../types/chat";
 import ChatDetail from "./ChatDetail";
+import ThemeToggle from "../components/ThemeToggle";
 import VideoCall from "../components/call/VideoCall";
 import { useVideoCall } from "../hooks/useVideoCall";
 import {
@@ -299,6 +300,7 @@ export default function ChatsPage() {
                     <ChatSearchBar value={search} onChange={setSearch} />
                     <div className="inbox-list-heading">
                         <h1>Tin nhắn</h1>
+                        <ThemeToggle />
                         <button type="button" className="inbox-icon" aria-label="Tải lại" title="Tải lại"
                                 disabled={!connected || loading} onClick={() => setReload(current => current + 1)}>
                             <RefreshCw size={17} aria-hidden="true" />

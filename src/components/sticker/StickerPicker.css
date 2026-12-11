@@ -5,9 +5,9 @@
     z-index: 30;
     width: min(320px, calc(100vw - 32px));
     padding: 14px;
-    border: 1px solid #e9e7f4;
+    border: 1px solid light-dark(#e9e7f4, var(--chat-border));
     border-radius: 18px;
-    background: #ffffff;
+    background: light-dark(#ffffff, var(--chat-surface));
     box-shadow: 0 12px 36px rgba(30, 24, 82, 0.14);
     box-sizing: border-box;
 }
@@ -18,7 +18,7 @@
     justify-content: space-between;
     margin-bottom: 10px;
     padding: 0 2px;
-    color: #25223e;
+    color: light-dark(#25223e, var(--chat-text));
     font-size: 14px;
     font-weight: 650;
 }
@@ -31,14 +31,14 @@
     padding: 0;
     border: none;
     border-radius: 8px;
-    color: #7a7890;
+    color: light-dark(#7a7890, var(--chat-muted));
     background: transparent;
     cursor: pointer;
 }
 
 .sticker-picker__close:hover {
-    background: #f2f0ff;
-    color: #3525cd;
+    background: light-dark(#f2f0ff, var(--chat-soft));
+    color: light-dark(#3525cd, var(--chat-primary));
 }
 
 .sticker-picker__grid {
@@ -63,7 +63,7 @@
 }
 
 .sticker-picker__item:hover:not(:disabled) {
-    background: #f2efff;
+    background: light-dark(#f2efff, var(--chat-soft));
     transform: translateY(-2px);
 }
 
@@ -103,8 +103,8 @@
     padding: 7px 14px;
     border: none;
     border-radius: 999px;
-    background: #f3f1fc;
-    color: #68637d;
+    background: light-dark(#f3f1fc, var(--chat-soft));
+    color: light-dark(#68637d, var(--chat-muted));
     font: inherit;
     font-size: 12px;
     font-weight: 600;
@@ -117,7 +117,7 @@
 }
 
 .sticker-picker__pack:hover:not(.sticker-picker__pack--active) {
-    background: #e9e5fb;
+    background: light-dark(#e9e5fb, var(--chat-soft));
 }
 
 .sticker-picker__pack:focus-visible {
@@ -154,12 +154,12 @@
 .emoji-picker__groups button:hover,
 .emoji-picker__groups button[aria-pressed="true"],
 .emoji-picker__item:hover:not(:disabled) {
-    background: #f2efff;
+    background: light-dark(#f2efff, var(--chat-soft));
 }
 
 .emoji-picker__label {
     padding: 10px 2px 6px;
-    color: #68637d;
+    color: light-dark(#68637d, var(--chat-muted));
     font-size: 12px;
     font-weight: 600;
 }

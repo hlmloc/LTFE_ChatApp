@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { MessageCircleMore } from "lucide-react";
 import Login from "../components/auth/Login";
+import ThemeToggle from "../components/ThemeToggle";
 import Register from "../components/auth/Register";
 import type { RootState } from "../store/Store";
 import { authSessionManager } from "../services/AuthSessionManager";
@@ -43,6 +44,7 @@ function AuthPage() {
                     <div className="auth-brand">
                         <MessageCircleMore size={25} aria-hidden="true" />
                         <span>EchoChat</span>
+                        <ThemeToggle />
                     </div>
 
                     <div className="auth-main__content">

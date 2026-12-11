@@ -4,8 +4,8 @@
     gap: 10px;
     padding: 10px 20px;
     flex-shrink: 0;
-    border-bottom: 1px solid #e5e7eb;
-    background: #ffffff;
+    border-bottom: 1px solid light-dark(#e5e7eb, var(--chat-border));
+    background: light-dark(#ffffff, var(--chat-surface));
 }
 
 .message-search-bar__field {
@@ -15,10 +15,10 @@
     min-width: 0;
     gap: 8px;
     padding: 8px 12px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid light-dark(#e5e7eb, var(--chat-border));
     border-radius: 10px;
-    background: #f7f7fc;
-    color: #6b7280;
+    background: light-dark(#f7f7fc, var(--chat-soft));
+    color: light-dark(#6b7280, var(--chat-muted));
 }
 
 .message-search-bar__field:focus-within {
@@ -37,13 +37,13 @@
     border: 0;
     outline: none;
     background: transparent;
-    color: #111827;
+    color: light-dark(#111827, var(--chat-text));
     font: inherit;
     font-size: 14px;
 }
 
 .message-search-bar__count {
-    color: #6b7280;
+    color: light-dark(#6b7280, var(--chat-muted));
     font-size: 12px;
     white-space: nowrap;
 }
@@ -57,13 +57,13 @@
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: #6b7280;
+    color: light-dark(#6b7280, var(--chat-muted));
     cursor: pointer;
 }
 
 .message-search-bar__close:hover {
-    background: #f0eeff;
-    color: #3525cd;
+    background: light-dark(#f0eeff, var(--chat-soft));
+    color: light-dark(#3525cd, var(--chat-primary));
 }
 
 .message-search-bar__close:disabled {
@@ -73,7 +73,7 @@
 
 .message-search-bar__close:disabled:hover {
     background: transparent;
-    color: #6b7280;
+    color: light-dark(#6b7280, var(--chat-muted));
 }
 
 @media (max-width: 480px) {

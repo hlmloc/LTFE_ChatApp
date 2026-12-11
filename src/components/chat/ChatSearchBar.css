@@ -14,20 +14,20 @@
     gap: 10px;
 
     border-radius: 24px;
-    background: #f3f3f6;
+    background: light-dark(#f3f3f6, var(--chat-soft));
 
     transition: background-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
 .chat-search__container:focus-within {
-    background: #ffffff;
+    background: light-dark(#ffffff, var(--chat-surface));
     box-shadow: 0 0 0 2px #c3c0ff;
 }
 
 .chat-search__icon {
     font-size: 22px;
-    color: #777587;
+    color: light-dark(#777587, var(--chat-muted));
     flex-shrink: 0;
 }
 
@@ -40,12 +40,12 @@
     outline: none;
     background: transparent;
 
-    color: #131b2e;
+    color: light-dark(#131b2e, var(--chat-text));
     font-size: 14px;
 }
 
 .chat-search__input::placeholder {
-    color: #777587;
+    color: light-dark(#777587, var(--chat-muted));
 }
 
 @media (max-width: 380px) {

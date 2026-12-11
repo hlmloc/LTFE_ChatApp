@@ -16,7 +16,7 @@
 .message-load-more {
     margin: 0 0 12px;
     text-align: center;
-    color: #6b7280;
+    color: light-dark(#6b7280, var(--chat-muted));
     font-size: 12px;
 }
 
@@ -29,17 +29,17 @@
     place-items: center;
     width: 42px;
     height: 42px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid light-dark(#e5e7eb, var(--chat-border));
     border-radius: 50%;
-    background: #ffffff;
-    color: #536dfe;
+    background: light-dark(#ffffff, var(--chat-surface));
+    color: light-dark(#536dfe, var(--chat-primary));
     box-shadow: 0 3px 12px #11182720;
     cursor: pointer;
 }
 
 .message-scroll-latest:hover,
 .message-scroll-latest:focus-visible {
-    background: #eef0ff;
+    background: light-dark(#eef0ff, var(--chat-soft));
 }
 
 .message-list-container {
@@ -53,7 +53,7 @@
     padding: 24px 20px;
     box-sizing: border-box;
 
-    background: #ffffff;
+    background: light-dark(#ffffff, var(--chat-surface));
 }
 
 .message-list-container::-webkit-scrollbar {
@@ -111,7 +111,7 @@
 .message-item__edited {
     display: block;
     margin-top: 4px;
-    color: #4b5563;
+    color: light-dark(#4b5563, var(--chat-muted));
 }
 
 .message-item.mine .message-item__edited {
@@ -131,7 +131,7 @@
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: #4b5563;
+    color: light-dark(#4b5563, var(--chat-muted));
     cursor: pointer;
 }
 
@@ -142,8 +142,8 @@
 .message-actions__trigger:hover,
 .message-actions__trigger:focus-visible,
 .message-actions--open .message-actions__trigger {
-    background: #f0f2f5;
-    color: #354fcc;
+    background: light-dark(#f0f2f5, var(--chat-soft));
+    color: light-dark(#354fcc, var(--chat-primary));
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -225,8 +225,8 @@
     padding: 6px 8px;
     border-left: 3px solid #8995e8;
     border-radius: 6px;
-    background: #f3f4f6;
-    color: #4b5563;
+    background: light-dark(#f3f4f6, var(--chat-soft));
+    color: light-dark(#4b5563, var(--chat-muted));
     font-size: 13px;
     overflow-wrap: anywhere;
 }
@@ -252,8 +252,8 @@
     margin-top: 4px;
     margin-inline-start: auto;
     border-radius: 50%;
-    background: #efeff4;
-    color: #374151;
+    background: light-dark(#efeff4, var(--chat-soft));
+    color: light-dark(#374151, var(--chat-muted));
     font-size: 10px;
     font-weight: 600;
     line-height: 1;

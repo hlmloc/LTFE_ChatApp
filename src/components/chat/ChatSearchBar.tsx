@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import "./ChatSearchBar.css";
 
 type ChatSearchBarProps = {
@@ -9,12 +10,7 @@ function ChatSearchBar({ value, onChange }: ChatSearchBarProps) {
     return (
         <div className="chat-search">
             <div className="chat-search__container">
-                <span
-                    className="material-symbols-outlined chat-search__icon"
-                    aria-hidden="true"
-                >
-                    search
-                </span>
+                <Search className="chat-search__icon" size={22} aria-hidden="true" />
 
                 <input
                     type="search"

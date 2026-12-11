@@ -36,8 +36,8 @@
 .bubble-avatar--fallback {
     display: grid;
     place-items: center;
-    background: #e5e7eb;
-    color: #374151;
+    background: light-dark(#e5e7eb, var(--chat-soft));
+    color: light-dark(#374151, var(--chat-muted));
     font-size: 11px;
     font-weight: 600;
     user-select: none;
@@ -78,18 +78,18 @@
 .message-sender {
     font-size: 12px;
     font-weight: 500;
-    color: #65676b;
+    color: light-dark(#65676b, var(--chat-muted));
 }
 
 .message-meta-dot {
     font-size: 11px;
-    color: #9ca3af;
+    color: light-dark(#9ca3af, var(--chat-muted));
 }
 
 .message-edited {
     font-size: 11px;
     font-weight: 400;
-    color: #8e8e93;
+    color: light-dark(#8e8e93, var(--chat-muted));
 }
 
 .bubble {
@@ -115,14 +115,14 @@
 }
 
 .bubble.other {
-    background: #f0f2f5;
-    color: #111827;
+    background: light-dark(#f0f2f5, var(--chat-soft));
+    color: light-dark(#111827, var(--chat-text));
 }
 
 .bubble--recalled {
     background: transparent;
-    border: 1px dashed #d1d5db;
-    color: #6b7280;
+    border: 1px dashed light-dark(#d1d5db, var(--chat-border));
+    color: light-dark(#6b7280, var(--chat-muted));
     font-style: italic;
 }
 
@@ -168,7 +168,7 @@
 }
 
 .message-time.other {
-    color: #6b7280;
+    color: light-dark(#6b7280, var(--chat-muted));
 }
 
 /* Hình ảnh & Sticker */
@@ -188,7 +188,7 @@
 
 .message-media-time {
     font-size: 11px;
-    color: #6b7280;
+    color: light-dark(#6b7280, var(--chat-muted));
     padding: 0 4px;
 }
 
@@ -251,8 +251,8 @@
     place-items: center;
     border: none;
     border-radius: 50%;
-    background: #ffffff;
-    color: #536dfe;
+    background: light-dark(#ffffff, var(--chat-surface));
+    color: light-dark(#536dfe, var(--chat-primary));
     cursor: pointer;
     box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
     transition: transform 120ms ease, background-color 120ms ease;
@@ -286,7 +286,7 @@
 }
 
 .message-voice.mine .message-voice__bar.is-active {
-    background: #ffffff;
+    background: light-dark(#ffffff, var(--chat-surface));
 }
 
 .message-voice.other .message-voice__bar {
@@ -305,8 +305,8 @@
     height: 24px;
     padding: 0 9px;
     border-radius: 999px;
-    background: #ffffff;
-    color: #536dfe;
+    background: light-dark(#ffffff, var(--chat-surface));
+    color: light-dark(#536dfe, var(--chat-primary));
     font-size: 12px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
