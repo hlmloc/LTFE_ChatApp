@@ -61,6 +61,11 @@ function previewText(
     } else if (last.attachment?.kind === "image") {
         kind = "image";
         text = "Hình ảnh";
+    } else if (last.attachment?.kind === "file") {
+        kind = "file";
+        text = last.attachment.name
+            ? `Tệp: ${last.attachment.name}`
+            : "Tệp đính kèm";
     } else if (parseStickerMessage(last.mes)) {
         text = "Sticker";
     } else {

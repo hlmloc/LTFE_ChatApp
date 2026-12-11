@@ -24,7 +24,7 @@ import {
 } from "../store/slice/messageSlice";
 import { webSocketService } from "../services/WebSocketService";
 import type { RootState, AppDispatch } from "../store/Store";
-import type { UploadedImage, UploadedVoice } from "../services/MediaService";
+import type { UploadedImage, UploadedVoice , UploadedFile} from "../services/MediaService";
 import {
     getEditTargetId,
     resolveMessages,
@@ -259,7 +259,25 @@ export default function ChatDetail({
             current === replyTo ? undefined : current
         );
     };
+    const handleSendFile = async (file: UploadedFile) => {
+        if (!username) {
+            throw new Error("Không tìm thấy tài khoản đăng nhập");
+        }
 
+        const message = await messageService.sendFileMessage(
+            name,
+            file,
+            username,
+            type === "direct" ? "people" : "room",
+            replyTo,
+        );
+
+        dispatch(addMessage(message));
+
+        setReplyTo(current =>
+            current === replyTo ? undefined : current
+        );
+    };
     function handleStartEditing(message: DisplayMessage) {
         const targetId = getEditTargetId(message);
         if (!targetId) return;
@@ -308,9 +326,11 @@ export default function ChatDetail({
                 ? "Hình ảnh"
                 : message.attachment?.kind === "voice"
                     ? "Tin nhắn thoại"
-                    : parseStickerMessage(message.mes)
-                        ? "Sticker"
-                        : message.mes.slice(0, 160),
+                    : message.attachment?.kind === "file"
+                        ? "Tệp đính kèm"
+                        : parseStickerMessage(message.mes)
+                            ? "Sticker"
+                            : message.mes.slice(0, 160),
             messageId: getEditTargetId(message),
         });
     }
@@ -566,6 +586,7 @@ export default function ChatDetail({
                     onSend={handleSendMessage}
                     onSendImage={handleSendImage}
                     onSendVoice={handleSendVoice}
+                    onSendFile={handleSendFile}
                     edit={editDraft && {
                         targetId: editDraft.targetId,
                         originalText: editDraft.message.mes,

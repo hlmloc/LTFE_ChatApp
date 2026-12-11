@@ -1,7 +1,7 @@
 import { type MouseEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, FileText, Download } from "lucide-react";
 import { parseStickerMessage } from "../../data/stickers";
-import type { ImageAttachment, VoiceAttachment } from "../../data/messageProtocol";
+import type { ImageAttachment, VoiceAttachment , FileAttachment,} from "../../data/messageProtocol";
 import MarkdownMessage from "./MarkdownMessage";
 import "./MessageBubble.css";
 
@@ -14,7 +14,7 @@ interface MessageBubbleProps {
     isFirstInGroup: boolean;
     isLastInGroup: boolean;
     avatar?: string;
-    attachment?: ImageAttachment | VoiceAttachment;
+    attachment?: ImageAttachment | VoiceAttachment | FileAttachment;
     recalled?: boolean;
     edited?: boolean;
 }
@@ -43,7 +43,19 @@ function formatVoiceDuration(seconds: number): string {
     const secs = String(total % 60).padStart(2, "0");
     return `${mins}:${secs}`;
 }
+function formatFileSize(size: number): string {
+    if (!Number.isFinite(size) || size < 0) return "";
 
+    if (size < 1024) {
+        return `${size} B`;
+    }
+
+    if (size < 1024 * 1024) {
+        return `${(size / 1024).toFixed(1)} KB`;
+    }
+
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
 function VoiceMessagePlayer({
                                 url,
                                 isMine,
@@ -264,6 +276,44 @@ export default function MessageBubble({
                         isMine={isMine}
                         time={isLastInGroup && time ? time : undefined}
                     />
+                ) : attachment?.kind === "file" ? (
+                    <div className="message-media-group">
+                        <div className={`message-file ${isMine ? "mine" : "other"}`}>
+                            <div className="message-file__icon">
+                                <FileText size={26} />
+                            </div>
+
+                            <div className="message-file__details">
+                <span
+                    className="message-file__name"
+                    title={attachment.name}
+                >
+                    {attachment.name}
+                </span>
+
+                                <span className="message-file__size">
+                    {formatFileSize(attachment.size)}
+                </span>
+                            </div>
+
+                            <a
+                                className="message-file__download"
+                                href={attachment.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Mở hoặc tải file"
+                                aria-label={`Mở hoặc tải file ${attachment.name}`}
+                            >
+                                <Download size={18} />
+                            </a>
+                        </div>
+
+                        {isLastInGroup && time && (
+                            <span className={`message-media-time ${isMine ? "mine" : "other"}`}>
+                {time}
+            </span>
+                        )}
+                    </div>
                 ) : sticker ? (
                     <div className="message-media-group">
                         <img

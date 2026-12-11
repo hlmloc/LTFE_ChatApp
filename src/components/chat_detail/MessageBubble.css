@@ -311,4 +311,68 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     user-select: none;
+}/* File đính kèm */
+.message-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(340px, 65vw);
+    min-width: 220px;
+    padding: 10px 12px;
+    border-radius: 14px;
+}
+
+.message-file.mine {
+    background: #536dfe;
+    color: #ffffff;
+}
+
+.message-file.other {
+    background: #f0f2f5;
+    color: #111827;
+}
+
+.message-file__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: rgba(128, 128, 128, 0.15);
+}
+
+.message-file__details {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.message-file__name {
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.message-file__size {
+    font-size: 11px;
+    opacity: 0.75;
+}
+
+.message-file__download {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: inherit;
+    padding: 7px;
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+.message-file__download:hover {
+    background: rgba(128, 128, 128, 0.2);
 }

@@ -27,6 +27,7 @@ import {
     Send,
     Strikethrough,
     Type,
+    Paperclip,
     X
 } from "lucide-react";
 import StickerPicker from "../sticker/StickerPicker";
@@ -36,8 +37,10 @@ import "./ChatInput.css";
 import {
     uploadImage,
     uploadVoice,
+    uploadFile,
     type UploadedImage,
     type UploadedVoice,
+    type UploadedFile,
 } from "../../services/MediaService";
 
 type ChatInputProps = {
@@ -45,6 +48,7 @@ type ChatInputProps = {
     onSend: (message: string) => Promise<void>;
     onSendImage: (image: UploadedImage) => Promise<void>;
     onSendVoice: (voice: UploadedVoice) => Promise<void>;
+    onSendFile: (file: UploadedFile) => Promise<void>;
     edit?: {
         targetId: string;
         originalText: string;
@@ -82,6 +86,7 @@ export default function ChatInput({
                                       onSend,
                                       onSendImage,
                                       onSendVoice,
+                                      onSendFile,
                                       edit
                                   }: ChatInputProps) {
     const [message, setMessage] = useState(() => readDraft(draftKey));
@@ -112,7 +117,10 @@ export default function ChatInput({
     const mediaStreamRef = useRef<MediaStream | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
     const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+    const [uploadingFile, setUploadingFile] = useState(false);
+    const [uploadingFileName, setUploadingFileName] = useState("");
 
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const editTargetId = edit?.targetId;
     const text = edit?.text ?? message;
     const updateMessage = (value: string) => {
@@ -123,7 +131,10 @@ export default function ChatInput({
     const content = text.trim();
     const canSubmit = edit
         ? Boolean(content) && content !== edit.originalText.trim() && !sending
-        : (Boolean(content) || Boolean(uploadedImage)) && !sending && !uploadingImage;
+        : (Boolean(content) || Boolean(uploadedImage)) &&
+        !sending &&
+        !uploadingImage &&
+        !uploadingFile;
     const submitLabel = edit ? "Lưu chỉnh sửa" : "Gửi tin nhắn";
     const showVoiceBar = isRecording || Boolean(recordedVoiceUrl);
 
@@ -508,7 +519,39 @@ export default function ChatInput({
             setSending(false);
         }
     };
+    const handleFileChange = async (
+        event: ChangeEvent<HTMLInputElement>
+    ) => {
+        const file = event.target.files?.[0];
 
+        // Cho phép chọn lại cùng một file ở lần tiếp theo
+        event.target.value = "";
+
+        if (!file || sendingRef.current) {
+            return;
+        }
+
+        sendingRef.current = true;
+        setUploadingFile(true);
+        setUploadingFileName(file.name);
+        setError("");
+
+        try {
+            const uploadedFile = await uploadFile(file);
+
+            await onSendFile(uploadedFile);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Không thể gửi file"
+            );
+        } finally {
+            sendingRef.current = false;
+            setUploadingFile(false);
+            setUploadingFileName("");
+        }
+    };
     const updateSelection = (start: number, end: number, replacement: string, nextStart: number, nextEnd: number) => {
         pendingSelection.current = [nextStart, nextEnd];
         setText(text.slice(0, start) + replacement + text.slice(end));
@@ -639,6 +682,13 @@ export default function ChatInput({
                 hidden
                 onChange={handleImageSelect}
             />
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar,.7z"
+                hidden
+                onChange={handleFileChange}
+            />
             <button type="button" className="btn-camera">
                 <Camera size={20} strokeWidth={2.5} />
             </button>
@@ -683,6 +733,12 @@ export default function ChatInput({
                                 <Icon size={17} strokeWidth={2} />
                             </button>
                         ))}
+                    </div>
+                )}
+                {uploadingFile && (
+                    <div className="file-upload-status">
+                        <Paperclip size={16} />
+                        <span>Đang gửi: {uploadingFileName}</span>
                     </div>
                 )}
 
@@ -827,12 +883,20 @@ export default function ChatInput({
                                             type="button"
                                             aria-label="Gửi hình ảnh"
                                             title="Gửi hình ảnh"
-                                            disabled={uploadingImage || sending}
+                                            disabled={sending || uploadingImage || uploadingFile}
                                             onClick={() => imageInputRef.current?.click()}
                                         >
                                             <ImageIcon size={22} strokeWidth={1.75} />
                                         </button>
-
+                                        <button
+                                            type="button"
+                                            aria-label="Gửi file"
+                                            title="Gửi file"
+                                            disabled={sending || uploadingImage || uploadingFile}
+                                            onClick={() => fileInputRef.current?.click()}
+                                        >
+                                            <Paperclip size={22} strokeWidth={1.75} />
+                                        </button>
                                         <div className="sticker-anchor" ref={pickerAnchorRef}>
                                             <button
                                                 type="button"
@@ -841,7 +905,7 @@ export default function ChatInput({
                                                 aria-expanded={pickerOpen}
                                                 aria-haspopup="dialog"
                                                 title="Emoji và sticker"
-                                                disabled={sending}
+                                                disabled={sending || uploadingFile}
                                                 onMouseDown={event => event.preventDefault()}
                                                 onClick={() => {
                                                     setPickerOpen(current => !current);
