@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronDown, Copy, LogIn, LogOut, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
+import { Copy, LogIn, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
 import { useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
 
 import BottomNavigation from "../components/chat/BottomNavigation";
 import ChatSearchBar from "../components/chat/ChatSearchBar";
 import ConversationFilters from "../components/chat/ConversationFilters";
 import ConversationList from "../components/chat/ConversationList";
-import { authSessionManager } from "../services/AuthSessionManager";
 import { conversationService, type ChatListItem } from "../services/ConversationService";
 import { roomService } from "../services/RoomService";
 import type { RootState } from "../store/Store";
@@ -90,7 +88,6 @@ function errorText(error: unknown, fallback: string) {
 }
 
 export default function ChatsPage() {
-    const navigate = useNavigate();
     const { username, isAuthenticated, connectionStatus } = useSelector((state: RootState) => state.auth);
     const connected = isAuthenticated && connectionStatus === "connected";
     const videoCall = useVideoCall(username);
@@ -103,14 +100,12 @@ export default function ChatsPage() {
     const unreadCounts = useUnreadCounts(username, connected, selected?.id ?? null);
     const [notice, setNotice] = useState("");
     const [leaving, setLeaving] = useState(false);
-    const [loggingOut, setLoggingOut] = useState(false);
     const [action, setAction] = useState<ChatAction>("direct");
     const [name, setName] = useState("");
     const [formError, setFormError] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const dialog = useRef<HTMLDialogElement>(null);
     const actionInput = useRef<HTMLInputElement>(null);
-    const accountMenu = useRef<HTMLDetailsElement>(null);
     const composeMenu = useRef<HTMLDetailsElement>(null);
     const composeButton = useRef<HTMLElement>(null);
 
@@ -132,8 +127,9 @@ export default function ChatsPage() {
 
     useEffect(() => {
         function closeOutside(event: PointerEvent) {
-            for (const menu of [accountMenu.current, composeMenu.current]) {
-                if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+            const menu = composeMenu.current;
+            if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+                menu.open = false;
             }
         }
         document.addEventListener("pointerdown", closeOutside);
@@ -256,45 +252,21 @@ export default function ChatsPage() {
         }
     }
 
-    async function logout() {
-        if (loggingOut) return;
-        setLoggingOut(true);
-        try {
-            const confirmed = await authSessionManager.logout();
-            if (!confirmed) window.alert("Đã đăng xuất trên thiết bị, nhưng server chưa xác nhận LOGOUT.");
-            navigate("/", { replace: true });
-        } catch (error) {
-            setNotice(errorText(error, "Không thể đăng xuất."));
-        } finally {
-            setLoggingOut(false);
-        }
-    }
-
     return (
         <div className={`chats-page${selected ? " chats-page--detail" : ""}`}>
             <main className="chats-layout">
                 <aside className="chats-sidebar" aria-label="Hộp thư">
                     <div className="inbox-toolbar" onKeyDown={event => {
                         if (event.key !== "Escape") return;
-                        const menu = [accountMenu.current, composeMenu.current].find(item => item?.open);
-                        if (menu) {
+                        const menu = composeMenu.current;
+                        if (menu?.open) {
                             menu.open = false;
                             menu.querySelector("summary")?.focus();
                         }
                     }}>
-                        <details name="inbox-menu" ref={accountMenu} className="inbox-menu">
-                            <summary className="inbox-account" aria-label={`Menu tài khoản ${username || "Người dùng"}`}>
-                                <span>{username || "Người dùng"}</span>
-                                <ChevronDown size={16} aria-hidden="true" />
-                            </summary>
-                            <div className="inbox-menu__panel">
-                                <span className="inbox-connection">{connected ? "Đã kết nối" : "Mất kết nối"}</span>
-                                <button type="button" onClick={logout} disabled={loggingOut}>
-                                    <LogOut size={17} aria-hidden="true" />
-                                    {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
-                                </button>
-                            </div>
-                        </details>
+                        <div className="inbox-account" title={connected ? "Đã kết nối" : "Mất kết nối"}>
+                            <span>{username || "Người dùng"}</span>
+                        </div>
                         <details name="inbox-menu" ref={composeMenu} className="inbox-menu">
                             <summary ref={composeButton} className="inbox-icon" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
                                 <SquarePen size={23} aria-hidden="true" />
@@ -354,7 +326,12 @@ export default function ChatsPage() {
                 </section>
             </main>
 
-            <BottomNavigation onUnavailable={page => setNotice(`Trang ${page} đang được phát triển.`)} />
+            <BottomNavigation
+                username={username}
+                connected={connected}
+                onLogoutError={setNotice}
+                onUnavailable={page => setNotice(`Trang ${page} đang được phát triển.`)}
+            />
             {(notice || videoCall.notice) && (
                 <div className="inbox-toast" role="status">
                     <span>{videoCall.notice || notice}</span>
