@@ -44,6 +44,7 @@ type ChatDetailProps = {
     type: "direct" | "group";
     online?: boolean;
     onBack?: () => void;
+    onAudioCall?: () => void;
     onVideoCall?: () => void;
 };
 
@@ -88,6 +89,7 @@ export default function ChatDetail({
                                        type,
                                        online,
                                        onBack,
+                                       onAudioCall,
                                        onVideoCall,
                                    }: ChatDetailProps) {
     const dispatch = useDispatch<AppDispatch>();
@@ -715,6 +717,7 @@ export default function ChatDetail({
                     onBack={onBack}
                     searchOpen={searchOpen}
                     onSearchToggle={() => searchOpen ? closeSearch() : setSearchOpen(true)}
+                    onAudioCall={type === "direct" ? onAudioCall : undefined}
                     onVideoCall={type === "direct" ? onVideoCall : undefined}
                     infoOpen={infoOpen}
                     onInfoToggle={() => setInfoOpen(prev => !prev)}

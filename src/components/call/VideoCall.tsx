@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Phone, PhoneOff, UserRound, Video, VideoOff, X } from "lucide-react";
-import type { CallStatus, MediaStatus, DeviceStatus, RemoteDevices } from "../../hooks/useVideoCall";
+import type { CallKind, CallStatus, MediaStatus, DeviceStatus, RemoteDevices } from "../../hooks/useVideoCall";
 import "./VideoCall.css";
 
 type VideoCallProps = {
     peerName: string;
+    kind: CallKind;
     status: CallStatus;
     mediaStatus: MediaStatus;
     connectedAt: number | null;
@@ -18,10 +19,11 @@ type VideoCallProps = {
     onClose: () => void;
 };
 
-export default function VideoCall({ peerName, status, mediaStatus, connectedAt, remoteDevices, localStream, remoteStream, devices, deviceNotice, onToggleDevice, onAccept, onClose }: VideoCallProps) {
+export default function VideoCall({ peerName, kind, status, mediaStatus, connectedAt, remoteDevices, localStream, remoteStream, devices, deviceNotice, onToggleDevice, onAccept, onClose }: VideoCallProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const localRef = useRef<HTMLVideoElement>(null);
     const remoteRef = useRef<HTMLVideoElement>(null);
+    const remoteAudioRef = useRef<HTMLAudioElement>(null);
     const micEnabled = devices.audio === "on";
     const cameraEnabled = devices.video === "on";
     const [playbackBlocked, setPlaybackBlocked] = useState(false);
@@ -54,17 +56,17 @@ export default function VideoCall({ peerName, status, mediaStatus, connectedAt, 
     }, [localStream]);
 
     useEffect(() => {
-        const video = remoteRef.current;
-        if (!video) return;
+        const media = kind === "audio" ? remoteAudioRef.current : remoteRef.current;
+        if (!media) return;
         let active = true;
-        video.srcObject = remoteStream;
-        if (remoteStream) void video.play().then(() => {
+        media.srcObject = remoteStream;
+        if (remoteStream) void media.play().then(() => {
             if (active) setPlaybackBlocked(false);
         }).catch(() => {
             if (active) setPlaybackBlocked(true);
         });
-        return () => { active = false; video.srcObject = null; };
-    }, [remoteStream]);
+        return () => { active = false; media.srcObject = null; };
+    }, [remoteStream, kind]);
 
     const statusText = status === "incoming" ? "Cuộc gọi đến" : status === "outgoing" ? "Đang gọi..." :
         mediaStatus === "connected" ? "Đã kết nối" : mediaStatus === "disconnected" ? "Đang kết nối lại..." : "Đang kết nối...";
@@ -72,8 +74,8 @@ export default function VideoCall({ peerName, status, mediaStatus, connectedAt, 
     return (
         <dialog
             ref={dialogRef}
-            className="video-call"
-            aria-label="Cuộc gọi video"
+            className={`video-call${kind === "audio" ? " video-call--audio" : ""}`}
+            aria-label={kind === "audio" ? "Cuộc gọi thoại" : "Cuộc gọi video"}
             onCancel={event => {
                 event.preventDefault();
                 onClose();
@@ -81,8 +83,8 @@ export default function VideoCall({ peerName, status, mediaStatus, connectedAt, 
         >
             <header className="video-call__header">
                 <div className="video-call__title">
-                    <Video size={20} aria-hidden="true" />
-                    <span>Video Call</span>
+                    {kind === "audio" ? <Phone size={20} aria-hidden="true" /> : <Video size={20} aria-hidden="true" />}
+                    <span>{kind === "audio" ? "Gọi thoại" : "Video Call"}</span>
                 </div>
                 <button type="button" className="video-call__close" aria-label="Đóng" onClick={onClose}>
                     <X size={22} />
@@ -96,20 +98,21 @@ export default function VideoCall({ peerName, status, mediaStatus, connectedAt, 
                 </div>
                 {deviceNotice && <p role="alert">{deviceNotice}</p>}
                 <div className="video-call__media">
-                    <video ref={remoteRef} className={`video-call__remote${remoteCameraOff ? " video-call__remote--off" : ""}`} autoPlay playsInline hidden={!remoteStream} aria-label="Camera đối phương" />
-                    {(!remoteStream || remoteCameraOff) && <div className="video-call__avatar"><UserRound size={38} aria-hidden="true" /></div>}
+                    {kind === "audio" ? <audio ref={remoteAudioRef} className="video-call__audio" autoPlay /> : <video ref={remoteRef} className={`video-call__remote${remoteCameraOff ? " video-call__remote--off" : ""}`} autoPlay playsInline hidden={!remoteStream} aria-label="Camera đối phương" />}
+                    {(kind === "audio" || !remoteStream || remoteCameraOff) && <div className="video-call__avatar"><UserRound size={38} aria-hidden="true" /></div>}
                     {status === "accepted" && (remoteDevices.audio !== null || remoteDevices.video !== null) && (
                         <div className="video-call__peer-devices">
                             {remoteDevices.audio !== null && <span aria-label={remoteDevices.audio ? "Đối phương bật microphone" : "Đối phương tắt microphone"} title={remoteDevices.audio ? "Đối phương bật microphone" : "Đối phương tắt microphone"} className={remoteDevices.audio ? "" : "video-call__peer-device--off"}>{remoteDevices.audio ? <Mic size={16} /> : <MicOff size={16} />}</span>}
-                            {remoteDevices.video !== null && <span aria-label={remoteDevices.video ? "Đối phương bật camera" : "Đối phương tắt camera"} title={remoteDevices.video ? "Đối phương bật camera" : "Đối phương tắt camera"} className={remoteDevices.video ? "" : "video-call__peer-device--off"}>{remoteDevices.video ? <Video size={16} /> : <VideoOff size={16} />}</span>}
+                            {kind === "video" && remoteDevices.video !== null && <span aria-label={remoteDevices.video ? "Đối phương bật camera" : "Đối phương tắt camera"} title={remoteDevices.video ? "Đối phương bật camera" : "Đối phương tắt camera"} className={remoteDevices.video ? "" : "video-call__peer-device--off"}>{remoteDevices.video ? <Video size={16} /> : <VideoOff size={16} />}</span>}
                         </div>
                     )}
-                    <div className="video-call__local" hidden={status !== "accepted"}>
+                    {kind === "video" && <div className="video-call__local" hidden={status !== "accepted"}>
                         <video ref={localRef} className="video-call__preview" autoPlay muted playsInline hidden={!cameraEnabled} aria-label="Camera của bạn" />
                         {!cameraEnabled && <VideoOff size={24} aria-hidden="true" />}
-                    </div>
+                    </div>}
                     {remoteStream && playbackBlocked && <button type="button" className="video-call__start" onClick={() => {
-                        void remoteRef.current?.play().then(() => setPlaybackBlocked(false)).catch(() => {});
+                        const media = kind === "audio" ? remoteAudioRef.current : remoteRef.current;
+                        void media?.play().then(() => setPlaybackBlocked(false)).catch(() => {});
                     }}>Phát âm thanh</button>}
                 </div>
             </div>
@@ -119,9 +122,9 @@ export default function VideoCall({ peerName, status, mediaStatus, connectedAt, 
                         <button type="button" className={`video-call__control${!micEnabled ? " video-call__control--off" : ""}`} disabled={status !== "accepted" || devices.audio === "loading"} aria-label={micEnabled ? "Tắt microphone" : "Bật microphone"} title={micEnabled ? "Tắt microphone" : "Bật microphone"} onClick={() => onToggleDevice("audio")}>
                             {micEnabled ? <Mic size={22} /> : <MicOff size={22} />}
                         </button>
-                        <button type="button" className={`video-call__control${!cameraEnabled ? " video-call__control--off" : ""}`} disabled={status !== "accepted" || devices.video === "loading"} aria-label={cameraEnabled ? "Tắt camera" : "Bật camera"} title={cameraEnabled ? "Tắt camera" : "Bật camera"} onClick={() => onToggleDevice("video")}>
+                        {kind === "video" && <button type="button" className={`video-call__control${!cameraEnabled ? " video-call__control--off" : ""}`} disabled={status !== "accepted" || devices.video === "loading"} aria-label={cameraEnabled ? "Tắt camera" : "Bật camera"} title={cameraEnabled ? "Tắt camera" : "Bật camera"} onClick={() => onToggleDevice("video")}>
                             {cameraEnabled ? <Video size={22} /> : <VideoOff size={22} />}
-                        </button>
+                        </button>}
                     </>
                 )}
                 <button type="button" className="video-call__control video-call__end" aria-label={status === "incoming" ? "Từ chối cuộc gọi" : status === "accepted" ? "Kết thúc cuộc gọi" : "Hủy cuộc gọi"} title={status === "incoming" ? "Từ chối cuộc gọi" : status === "accepted" ? "Kết thúc cuộc gọi" : "Hủy cuộc gọi"} onClick={onClose}>

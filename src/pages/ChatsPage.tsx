@@ -334,6 +334,7 @@ export default function ChatsPage() {
                                 <ChatDetail key={selected.id} conversationId={selected.id} name={selected.name}
                                             type={selected.type} online={selected.type === "direct" ? presence.get(selected.name) : undefined}
                                             onBack={() => setSelected(null)}
+                                            onAudioCall={selected.type === "direct" ? () => videoCall.invite(selected.name, "audio") : undefined}
                                             onVideoCall={selected.type === "direct" ? () => videoCall.invite(selected.name) : undefined} />
                             </div>
                         </>
@@ -357,7 +358,7 @@ export default function ChatsPage() {
             )}
 
             {videoCall.call && (
-                <VideoCall key={videoCall.call.id} peerName={videoCall.call.peer} status={videoCall.call.status}
+                <VideoCall key={videoCall.call.id} peerName={videoCall.call.peer} status={videoCall.call.status} kind={videoCall.call.kind}
                            mediaStatus={videoCall.mediaStatus} localStream={videoCall.localStream} remoteStream={videoCall.remoteStream}
                            connectedAt={videoCall.connectedAt} remoteDevices={videoCall.remoteDevices}
                            devices={videoCall.devices} deviceNotice={videoCall.deviceNotice} onToggleDevice={videoCall.toggleDevice}

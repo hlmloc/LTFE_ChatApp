@@ -16,6 +16,10 @@
     background: rgba(15, 18, 30, 0.65);
 }
 
+.video-call--audio {
+    width: min(420px, calc(100% - 32px));
+}
+
 .video-call__header,
 .video-call__title,
 .video-call__controls {
@@ -176,6 +180,16 @@
     border-radius: 12px;
     background: #181923;
     overflow: hidden;
+}
+
+.video-call--audio .video-call__media {
+    aspect-ratio: auto;
+}
+
+.video-call__audio {
+    position: absolute;
+    width: 0;
+    height: 0;
 }
 
 .video-call__remote {
