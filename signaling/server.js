@@ -14,6 +14,9 @@ function send(socket, message) {
 }
 
 function validPayload(data) {
+    if (data.type === "invite") {
+        return data.callKind === undefined || data.callKind === "audio" || data.callKind === "video";
+    }
     if (data.type === "offer" || data.type === "answer") {
         return data.description?.type === data.type &&
             typeof data.description.sdp === "string" && data.description.sdp.length > 0;
@@ -98,6 +101,7 @@ server.on("connection", socket => {
                 callId: data.callId,
                 from: username,
                 to: data.to,
+                ...(data.type === "invite" ? { callKind: data.callKind === "audio" ? "audio" : "video" } : {}),
                 ...(data.type === "offer" || data.type === "answer" ? { description: data.description } : {}),
                 ...(data.type === "ice" ? { candidate: data.candidate } : {}),
                 ...(data.type === "device" ? { kind: data.kind, enabled: data.enabled } : {}),
