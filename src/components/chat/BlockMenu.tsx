@@ -1,8 +1,8 @@
 import { useId, useRef } from "react";
 import { Ban, Ellipsis, Trash2, Unlock } from "lucide-react";
 
-import { setBlocked, useBlock } from "../../data/blockedUsers";
-import { clearLocalHistory } from "../../data/localHistory";
+import { useBlock } from "../../data/blockedUsers";
+import { useConversationAction } from "../../hooks/useConversationAction";
 
 type BlockMenuProps = {
     user: string;
@@ -21,6 +21,7 @@ export default function BlockMenu({
 
     const id = useId();
 
+    const request = useConversationAction();
     const blocked = Boolean(useBlock(user, peer));
 
     return (
@@ -57,10 +58,7 @@ export default function BlockMenu({
                     type="button"
                     onClick={() => {
                         menu.current?.hidePopover();
-
-                        if (window.confirm(`Xóa toàn bộ tin nhắn trong cuộc trò chuyện với ${peer} trên trình duyệt này? Những người khác vẫn giữ lịch sử.`)) {
-                            clearLocalHistory(user, conversationId);
-                        }
+                        request("delete", peer, conversationId);
                     }}
                 >
                     <Trash2 size={17} aria-hidden="true" />
@@ -69,7 +67,7 @@ export default function BlockMenu({
                 {direct && (
                     <button type="button" onClick={() => {
                         menu.current?.hidePopover();
-                        setBlocked(user, peer, !blocked);
+                        request(blocked ? "unblock" : "block", peer, conversationId);
                     }}>
                         {blocked ? <Unlock size={17} /> : <Ban size={17} />}
                         {blocked ? "Bỏ chặn" : "Chặn"}

@@ -4,6 +4,7 @@ import type { Message } from "../types/message";
 import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord, type VideoAttachment, } from "../data/messageProtocol";
 
 import { createMessageId } from "../data/messageProtocol";
+import { isFriend } from "../data/friends";
 import { blockedSince } from "../data/blockedUsers";
 
 export { createMessageId };
@@ -11,6 +12,9 @@ export { createMessageId };
 function sendChat(username: string, type: "people" | "room", to: string, mes: string) {
     if (type === "people" && blockedSince(username, to)) {
         throw new Error("Không thể gửi tin nhắn khi cuộc trò chuyện đang bị chặn.");
+    }
+    if (type === "people" && !isFriend(username, to)) {
+        throw new Error("Bạn cần kết bạn trước khi nhắn tin.");
     }
     webSocketService.send("SEND_CHAT", { type, to, mes });
 }

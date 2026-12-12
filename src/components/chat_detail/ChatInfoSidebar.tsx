@@ -91,7 +91,6 @@ export default function ChatInfoSidebar({
                                             onDeleteConversation,
                                         }: ChatInfoSidebarProps) {
     const [localPinned, setLocalPinned] = useState(false);
-    const [confirmDelete, setConfirmDelete] = useState(false);
     const [membersViewOpen, setMembersViewOpen] = useState(false);
     const [archiveTab, setArchiveTab] = useState<ArchiveTab | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -690,41 +689,16 @@ export default function ChatInfoSidebar({
                                         <span className="chat-info-row__text">Chặn tin nhắn</span>
                                     </button>
                                 )}
-                                {!confirmDelete ? (
                                     <button
                                         type="button"
                                         className="chat-info-row chat-info-row--danger"
-                                        onClick={() => setConfirmDelete(true)}
+                                        onClick={onDeleteConversation}
                                     >
                                         <span className="chat-info-row__icon">
                                             <Trash2 size={16} />
                                         </span>
                                         <span className="chat-info-row__text">Xóa cuộc hội thoại</span>
                                     </button>
-                                ) : (
-                                    <div className="chat-info-confirm-box">
-                                        <p>Xóa tất cả tin nhắn ở phía bạn?</p>
-                                        <div className="chat-info-confirm-box__btns">
-                                            <button
-                                                type="button"
-                                                className="chat-info-btn"
-                                                onClick={() => setConfirmDelete(false)}
-                                            >
-                                                Hủy
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="chat-info-btn chat-info-btn--danger"
-                                                onClick={() => {
-                                                    setConfirmDelete(false);
-                                                    onDeleteConversation?.();
-                                                }}
-                                            >
-                                                Xóa
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
                             </div>
                         )}
                     </div>
