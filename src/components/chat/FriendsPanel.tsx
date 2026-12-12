@@ -1,5 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowUpFromLine, Inbox, MessageSquare, Plus, Search, UsersRound, UserMinus } from "lucide-react";
+import type { BlockState } from "../../data/blockedUsers";
+import { useConversationAction } from "../../hooks/useConversationAction";
 import type { Relationship } from "../../data/friends";
 import type { FriendPacket } from "../../data/messageProtocol";
 import { conversationService } from "../../services/ConversationService";
@@ -16,7 +18,7 @@ type Props = {
     username: string | null;
     connected: boolean;
     entries: Map<string, Relationship>;
-    blocked: ReadonlyMap<string, unknown>;
+    blocked: ReadonlyMap<string, BlockState>;
     presence: Map<string, boolean>;
     act: (peer: string, action: FriendPacket["action"]) => void;
     message: (peer: string) => void;
@@ -26,6 +28,7 @@ type Props = {
 };
 
 export default function FriendsPanel({ username, connected, entries, blocked, presence, act, message, loading, error, retry }: Props) {
+    const requestAction = useConversationAction();
     const [tab, setTab] = useState<keyof typeof tabs>("friends");
     const [query, setQuery] = useState("");
     const [found, setFound] = useState("");
@@ -36,7 +39,7 @@ export default function FriendsPanel({ username, connected, entries, blocked, pr
     const people = [...entries.keys()];
     const received = people.filter(name => entries.get(name)?.status === "received").length;
     const list = people.filter(name => entries.get(name)?.status === tab);
-    const rows = finding ? (found && !blocked.has(found) ? [found] : []) :
+    const rows = finding ? (found && (!blocked.has(found) || blocked.get(found)?.blockedByMe) ? [found] : []) :
         list.filter(name => name.toLowerCase().includes(query.trim().toLowerCase()))
             .sort((a, b) => tab === "friends" ? a.localeCompare(b, "vi") :
                 (entries.get(b)?.time ?? 0) - (entries.get(a)?.time ?? 0));
@@ -60,7 +63,7 @@ export default function FriendsPanel({ username, connected, entries, blocked, pr
         try {
             const exists = await conversationService.checkUserExists(value);
             if (id !== sequence.current) return;
-            if (exists && !blocked.has(value)) setFound(value);
+            if (exists && (!blocked.has(value) || blocked.get(value)?.blockedByMe)) setFound(value);
             else setNotice("Không tìm thấy tài khoản phù hợp.");
         } catch {
             if (id === sequence.current) setNotice("Không thể tìm tài khoản. Vui lòng thử lại.");
@@ -125,7 +128,8 @@ export default function FriendsPanel({ username, connected, entries, blocked, pr
                         </small>}
                     </div>
                     <fieldset disabled={!connected}>
-                        {!entry && <button className="primary" disabled={loading || !!error} onClick={() => change(name, "request")}><Plus size={18} />Kết bạn</button>}
+                        {blocked.get(name)?.blockedByMe && <button onClick={() => requestAction("unblock", name, "0:" + name)}>Bỏ chặn</button>}
+                        {!entry && !blocked.has(name) && <button className="primary" disabled={loading || !!error} onClick={() => change(name, "request")}><Plus size={18} />Kết bạn</button>}
                         {entry?.status === "sent" && <button onClick={() => change(name, "cancel")}>Thu hồi</button>}
                         {entry?.status === "received" && <>
                             <button className="primary" onClick={() => change(name, "accept")}>Chấp nhận</button>

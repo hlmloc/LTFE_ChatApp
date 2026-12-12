@@ -136,11 +136,10 @@ function createCache(username: string | null) {
         clear(id: string) {
             windows.delete(id);
             pending.delete(id);
-            if (snapshot.has(id)) {
-                snapshot = new Map(snapshot);
-                snapshot.delete(id);
-                listeners.forEach(notify => notify());
-            }
+            // Empty chats also need a new snapshot when removed from the inbox.
+            snapshot = new Map(snapshot);
+            snapshot.delete(id);
+            listeners.forEach(notify => notify());
         },
         live(id: string, message: Message) {
             const kind = decodeMessage(message.mes)?.kind;

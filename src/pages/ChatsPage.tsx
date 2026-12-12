@@ -5,6 +5,8 @@ import { useBlockedUsers } from "../data/blockedUsers";
 
 import FriendsPanel from "../components/chat/FriendsPanel";
 import { useFriends } from "../hooks/useFriends";
+import { historyCutoff, onHistoryCleared } from "../data/localHistory";
+import { ConversationActions } from "../components/chat/ConversationActions";
 import BottomNavigation from "../components/chat/BottomNavigation";
 import ChatSearchBar from "../components/chat/ChatSearchBar";
 import ConversationFilters from "../components/chat/ConversationFilters";
@@ -112,6 +114,12 @@ export default function ChatsPage() {
     const blockState = selection?.type === "direct" ? blockedUsers.get(selection.name) : undefined;
     const selected = selection?.type === "direct" && !blockState && relationships.get(selection.name)?.status !== "friends"
         ? null : selection;
+    useEffect(() => {
+        if (username) return onHistoryCleared(username, id => {
+            setSelected(current => current?.id === id ? null : current);
+        });
+    }, [username]);
+
     const unreadCounts = useUnreadCounts(username, connected, selected?.id ?? null);
     const [notice, setNotice] = useState("");
     const videoCall = useVideoCall(username, (peer, record) => {
@@ -219,7 +227,7 @@ export default function ChatsPage() {
         );
         if (hidden) conversation.preview = hidden.blockedByMe ? "Bạn đã chặn người này" : "Người này đã chặn bạn";
         return conversation;
-    }).sort((a, b) =>
+    }).filter(chat => previews.has(chat.id) || !historyCutoff(username, chat.id)).sort((a, b) =>
         (previews.get(b.id)?.order ?? 0) - (previews.get(a.id)?.order ?? 0)
     );
     const directCount = all.filter(chat => chat.type === "direct").length;
@@ -313,6 +321,7 @@ export default function ChatsPage() {
 
     return (
         <div className={`chats-page${selected ? " chats-page--detail" : ""}`}>
+            <ConversationActions user={username}>
             {friendsOpen ? (
                 <FriendsPanel username={username} connected={connected} entries={relationships}
                               blocked={blockedUsers} presence={presence} act={friends.act}
@@ -399,6 +408,7 @@ export default function ChatsPage() {
                     ) : <p className="inbox-placeholder">Chọn một cuộc trò chuyện để xem tin nhắn.</p>}
                 </section>
             </main>}
+            </ConversationActions>
 
             <BottomNavigation
                 username={username}
