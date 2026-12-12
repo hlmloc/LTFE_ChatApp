@@ -459,12 +459,18 @@ export default function ChatDetail({
                     : await messageService.getRoomChatMessages(name, nextPage);
 
             if (activeChatRef.current !== requestKey) return;
-            if (username) applySettings(username, olderMessages);
+            const visibleMessages = type === "direct" && username
+                ? olderMessages.filter(message =>
+                    (message.name === username && message.to === name) ||
+                    (message.name === name && message.to === username)
+                )
+                : olderMessages;
+            if (username) applySettings(username, visibleMessages);
 
             dispatch(
                 prependMessages({
                     chatName: name,
-                    messages: [...olderMessages].reverse(),
+                    messages: [...visibleMessages].reverse(),
                     page: nextPage,
                 })
             );
@@ -495,12 +501,18 @@ export default function ChatDetail({
                 );
 
                 if (!isActive) return;
-                if (username) applySettings(username, messages);
+                const visibleMessages = type === "direct" && username
+                    ? messages.filter(message =>
+                        (message.name === username && message.to === name) ||
+                        (message.name === name && message.to === username)
+                    )
+                    : messages;
+                if (username) applySettings(username, visibleMessages);
 
                 dispatch(
                     setMessages({
                         chatName: name,
-                        messages,
+                        messages: visibleMessages,
                     })
                 );
             } catch (error) {
@@ -695,7 +707,6 @@ export default function ChatDetail({
                     </form>
                 )}
             </dialog>
-            {/* Cột trái: Toàn bộ khung chat */}
             <div className="chat-detail-main">
                 <ChatHeader
                     name={displayName}

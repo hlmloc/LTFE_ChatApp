@@ -97,7 +97,6 @@ function createCache(username: string | null) {
     let snapshot = new Map<string, ConversationPreview & { order: number }>();
     let lastOrder = 0;
     const listeners = new Set<() => void>();
-    // Each history window holds only the last base message and subsequent actions.
     const windows = new Map<string, Message[]>();
     const pending = new Map<string, Message[]>();
 
@@ -154,7 +153,11 @@ function createCache(username: string | null) {
                         ? await messageService.getRoomChatMessages(item.name, page)
                         : await messageService.getPeopleChatMessages(item.name, page);
                     if (!active()) return;
-                    const fresh = rows.filter(row => !visited.has(row.id));
+                    const fresh = rows.filter(row =>
+                        !visited.has(row.id) && (item.type !== 0 || !username ||
+                            (row.name === username && row.to === item.name) ||
+                            (row.name === item.name && row.to === username))
+                    );
                     if (!fresh.length) break;
                     if (username) applySettings(username, fresh);
                     fresh.forEach(row => visited.add(row.id));
@@ -162,7 +165,6 @@ function createCache(username: string | null) {
                     if (previewText(history, username) !== undefined) break;
                 }
                 if (active()) {
-                    // Skip live packets already present in the server snapshot.
                     const packets = new Set(history.map(row => JSON.stringify([row.name, row.mes])));
                     const live = changes.filter(row => decodeMessage(row.mes)
                         ? !packets.has(JSON.stringify([row.name, row.mes]))
@@ -183,7 +185,8 @@ export function useConversationPreviews(username: string | null, connected: bool
     useEffect(() => {
         if (!connected || !username) return;
         function receive(record: Message) {
-            if (record.type === 0 && record.name !== username && record.to !== username) return;
+            if (record.type === 0 && (record.name !== username && record.to !== username ||
+                record.name === username && record.to === username)) return;
             const name = record.type === 1 || record.name === username ? record.to : record.name;
             cache.live(record.type + ":" + name, record);
         }
@@ -209,7 +212,6 @@ export function useConversationPreviews(username: string | null, connected: bool
                 try {
                     await cache.load(item, () => active);
                 } catch {
-                    // Keep the existing preview. Refreshing the conversation list retries.
                 }
             }
         }
