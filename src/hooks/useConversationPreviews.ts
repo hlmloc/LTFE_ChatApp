@@ -1,4 +1,5 @@
 import { unified } from "unified";
+import { applySettings } from "../data/chatSettings";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import type { MessageKind } from "../types/chat";
@@ -104,7 +105,7 @@ function createCache(username: string | null) {
         let start = records.length - 1;
         while (start >= 0) {
             const kind = decodeMessage(records[start].mes)?.kind;
-            if (kind !== "edit" && kind !== "recall" && kind !== "seen") break;
+            if (kind !== "setting" && kind !== "edit" && kind !== "recall" && kind !== "seen") break;
             start--;
         }
         const window = records.slice(Math.max(0, start));
@@ -133,6 +134,10 @@ function createCache(username: string | null) {
         snapshot: () => snapshot,
         live(id: string, message: Message) {
             const kind = decodeMessage(message.mes)?.kind;
+            if (kind === "setting") {
+                if (username) applySettings(username, [message]);
+                return;
+            }
             if (kind === "seen") return;
             pending.get(id)?.push(message);
             update(id, [...(windows.get(id) ?? []), message], kind !== "edit" && kind !== "recall");
@@ -151,6 +156,7 @@ function createCache(username: string | null) {
                     if (!active()) return;
                     const fresh = rows.filter(row => !visited.has(row.id));
                     if (!fresh.length) break;
+                    if (username) applySettings(username, fresh);
                     fresh.forEach(row => visited.add(row.id));
                     history = [...fresh.reverse(), ...history];
                     if (previewText(history, username) !== undefined) break;

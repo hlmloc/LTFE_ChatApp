@@ -1,6 +1,9 @@
 
 import { BadgeCheck, Check, CheckCheck, FileText, Image, MapPin, Megaphone, Mic, Palette, Pin } from "lucide-react";
 import type { Conversation } from "../../types/chat";
+import { useSelector } from "react-redux";
+import type { RootState } from "../../store/Store";
+import { useSettings } from "../../data/chatSettings";
 import "./ConversationItem.css";
 
 export type { Conversation } from "../../types/chat";
@@ -11,6 +14,10 @@ type ConversationItemProps = {
 };
 
 export default function ConversationItem({ conversation, onSelect }: ConversationItemProps) {
+    const user = useSelector((state: RootState) => state.auth.username);
+    const settings = useSettings(user, conversation.id);
+    const displayName = settings.peer?.value || conversation.name;
+
     const messageIcon = () => {
         switch (conversation.messageKind) {
             case "file": return <FileText size={17} />;
@@ -27,7 +34,7 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
             aria-current={conversation.isCurrent ? "true" : undefined}
             className={`conversation-item${conversation.unreadCount > 0 ? " conversation-item--unread" : ""}`}
             onClick={() => onSelect(conversation.id)}
-            aria-label={`Mở cuộc trò chuyện ${conversation.name}`}
+            aria-label={`Mở cuộc trò chuyện ${displayName}`}
         >
             <div className={`conversation-item__avatar conversation-item__avatar--${conversation.tone}`}>
                 {conversation.avatarUrl ? (
@@ -36,7 +43,7 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
                     <Palette size={24} />
                 ) : conversation.type === "system" ? (
                     <Megaphone size={24} />
-                ) : conversation.initials}
+                ) : settings.peer?.value.slice(0, 2).toUpperCase() || conversation.initials}
 
                 {conversation.online && conversation.type === "direct" && (
                     <span className="conversation-item__online" aria-label="Đang trực tuyến" />
@@ -46,7 +53,7 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
             <div className="conversation-item__content">
                 <div className="conversation-item__top">
                     <div className="conversation-item__name">
-                        <span className="conversation-item__truncate">{conversation.name}</span>
+                        <span className="conversation-item__truncate">{displayName}</span>
                         {conversation.verified && <BadgeCheck size={16} className="conversation-item__verified" />}
                     </div>
                     <span className="conversation-item__time">{conversation.time}</span>

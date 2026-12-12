@@ -53,7 +53,7 @@
     padding: 24px 20px;
     box-sizing: border-box;
 
-    background: light-dark(#ffffff, var(--chat-surface));
+    background: var(--thread-bg, light-dark(#ffffff, var(--chat-surface)));
 }
 
 .message-list-container::-webkit-scrollbar {

@@ -103,6 +103,7 @@ export function useUnreadCounts(
 
                 const packet = decodeMessage(msg.mes);
                 if (
+                    packet?.kind === "setting" ||
                     packet?.kind === "seen" ||
                     packet?.kind === "edit" ||
                     packet?.kind === "recall"

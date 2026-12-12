@@ -29,7 +29,31 @@ export type FileAttachment = {
     mimeType: string;
     size: number;
 };
+export const themes = {
+    default: "Mặc định",
+    ocean: "Đại dương",
+    love: "Tình yêu",
+    forest: "Rừng xanh",
+};
+
+export type SettingPacket = {
+    kind: "setting";
+    eventId: string;
+    version: number;
+} & (
+    | {
+        field: "theme";
+        value: keyof typeof themes;
+    }
+    | {
+        field: "nickname";
+        target: string;
+        value: string;
+    }
+);
+
 type Packet =
+    | SettingPacket
     | {
     kind: "message";
     messageId: string;
@@ -76,6 +100,39 @@ export function decodeMessage(mes: string): Packet | null {
 
     try {
         const packet = JSON.parse(mes.slice(PREFIX.length));
+
+        if (packet?.kind === "setting") {
+            if (
+                typeof packet.eventId !== "string" ||
+                !packet.eventId ||
+                packet.eventId.length > 80 ||
+                !Number.isSafeInteger(packet.version) ||
+                packet.version <= 0 ||
+                typeof packet.value !== "string"
+            ) {
+                return null;
+            }
+
+            if (
+                packet.field === "theme" &&
+                Object.hasOwn(themes, packet.value)
+            ) {
+                return packet;
+            }
+
+            if (
+                packet.field === "nickname" &&
+                typeof packet.target === "string" &&
+                packet.target &&
+                packet.value.length <= 40 &&
+                packet.value === packet.value.trim() &&
+                !/[\r\n]/.test(packet.value)
+            ) {
+                return packet;
+            }
+
+            return null;
+        }
 
         if (packet?.kind === "seen" && typeof packet.targetId === "string" && packet.targetId) {
             return { kind: "seen", targetId: packet.targetId };
@@ -215,6 +272,8 @@ export function resolveMessages(records: Message[]): DisplayMessage[] {
             messages.push(record);
             continue;
         }
+
+        if (packet.kind === "setting") continue;
 
         if (packet.kind === "seen") {
             if (record.type === 0) receipts.add(JSON.stringify([record.to, record.name, packet.targetId]));
