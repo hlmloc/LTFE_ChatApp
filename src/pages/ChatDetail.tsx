@@ -26,7 +26,11 @@ import {
 } from "../store/slice/messageSlice";
 import { webSocketService } from "../services/WebSocketService";
 import type { RootState, AppDispatch } from "../store/Store";
-import type { UploadedImage, UploadedVoice , UploadedFile} from "../services/MediaService";
+import type {
+    UploadedImage,
+    UploadedVoice,
+    UploadedFile,
+} from "../services/MediaService";
 import {
     getEditTargetId,
     decodeMessage,
@@ -63,6 +67,7 @@ type EditDraft = {
     text: string;
     error?: string;
 };
+
 const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
 
 function formatShortDate(value?: string): string {
@@ -92,6 +97,7 @@ function extractLinkTitle(rawUrl: string): string {
         return rawUrl;
     }
 }
+
 export default function ChatDetail({
                                        conversationId,
                                        name,
@@ -163,7 +169,6 @@ export default function ChatDetail({
         const meta = {
             kind: "setting" as const,
             eventId: createMessageId(),
-
             version: Math.max(Date.now(), (old?.version ?? 0) + 1),
         };
         let packet: SettingPacket;
@@ -175,7 +180,7 @@ export default function ChatDetail({
             packet = {
                 ...meta,
                 field: "theme",
-                value: value as keyof typeof themes
+                value: value as keyof typeof themes,
             };
         } else {
             if (type !== "direct" || value.length > 40) {
@@ -186,7 +191,7 @@ export default function ChatDetail({
                 ...meta,
                 field: "nickname",
                 target: self ? username : name,
-                value
+                value,
             };
         }
         try {
@@ -241,7 +246,6 @@ export default function ChatDetail({
                     });
                     return;
                 }
-
                 if ((attachment.kind === "file" || attachment.kind === "voice") && fileUrl) {
                     files.push({
                         id: baseId,
@@ -283,6 +287,7 @@ export default function ChatDetail({
             linkItems: links.reverse(),
         };
     }, [messages, currentChatName, name]);
+
     const draftKey = getDraftKey(username, type, name);
     const [searchOpen, setSearchOpen] = useState(false);
     const [infoOpen, setInfoOpen] = useState(false);
@@ -336,7 +341,6 @@ export default function ChatDetail({
         );
 
         dispatch(addMessage(message));
-
         setReplyTo(current => current === replyTo ? undefined : current);
     };
 
@@ -354,11 +358,9 @@ export default function ChatDetail({
         );
 
         dispatch(addMessage(message));
-
-        setReplyTo(current =>
-            current === replyTo ? undefined : current
-        );
+        setReplyTo(current => current === replyTo ? undefined : current);
     };
+
     const handleSendFile = async (file: UploadedFile) => {
         if (!username) {
             throw new Error("Không tìm thấy tài khoản đăng nhập");
@@ -373,11 +375,9 @@ export default function ChatDetail({
         );
 
         dispatch(addMessage(message));
-
-        setReplyTo(current =>
-            current === replyTo ? undefined : current
-        );
+        setReplyTo(current => current === replyTo ? undefined : current);
     };
+
     function handleStartEditing(message: DisplayMessage) {
         const targetId = getEditTargetId(message);
         if (!targetId) return;
@@ -612,7 +612,7 @@ export default function ChatDetail({
 
                 if (type === "direct") {
                     if (
-                        decodeMessage(data.mes)?.kind === "block" ||
+                        ["friend", "block"].includes(decodeMessage(data.mes)?.kind ?? "") ||
                         blockedSince(username, name) ||
                         data.type !== 0 ||
                         data.to !== username ||
@@ -823,7 +823,8 @@ export default function ChatDetail({
                                     type="button"
                                     aria-label="Hủy trả lời"
                                     title="Hủy trả lời"
-                                    onClick={() => setReplyTo(undefined)}>
+                                    onClick={() => setReplyTo(undefined)}
+                                >
                                     <X size={18} aria-hidden="true" />
                                 </button>
                             </div>

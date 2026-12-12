@@ -13,6 +13,7 @@ import {
     WandSparkles,
     Pencil,
     Pin,
+    Play,
     Search,
     Trash2,
     UserPen,
@@ -34,6 +35,7 @@ export type SidebarMediaItem = {
     id: string;
     url: string;
     sender?: string;
+    type?: "image" | "video";
 };
 
 export type SidebarFileItem = {
@@ -74,8 +76,15 @@ type ChatInfoSidebarProps = {
     onDeleteConversation?: () => void;
 };
 
-type SectionKey = "members" | "management" | "customize" | "media" | "files" | "links" | "privacy";
+type SectionKey = "members" | "management" | "customize" | "media" | "files" | "links";
 type ArchiveTab = "media" | "files" | "links";
+
+function isVideoMedia(item: SidebarMediaItem): boolean {
+    return (
+        item.type === "video" ||
+        /\.(mp4|webm|mov|ogg|m4v)(\?|$)/i.test(item.url)
+    );
+}
 
 export default function ChatInfoSidebar({
                                             name,
@@ -100,12 +109,11 @@ export default function ChatInfoSidebar({
                                             onDeleteConversation,
                                         }: ChatInfoSidebarProps) {
     const [localPinned, setLocalPinned] = useState(false);
-    const [confirmDelete, setConfirmDelete] = useState(false);
     const [confirmLeave, setConfirmLeave] = useState(false);
     const leaveDialog = useRef<HTMLDialogElement>(null);
     const [membersViewOpen, setMembersViewOpen] = useState(false);
     const [archiveTab, setArchiveTab] = useState<ArchiveTab | null>(null);
-    const [previewImage, setPreviewImage] = useState<string | null>(null);
+    const [previewMedia, setPreviewMedia] = useState<SidebarMediaItem | null>(null);
 
     const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>({
         members: true,
@@ -114,7 +122,6 @@ export default function ChatInfoSidebar({
         media: true,
         files: true,
         links: true,
-        privacy: true,
     });
 
     const isPinned = controlledPinned ?? localPinned;
@@ -148,6 +155,36 @@ export default function ChatInfoSidebar({
     function handleBackFromSubView() {
         setArchiveTab(null);
         setMembersViewOpen(false);
+    }
+
+    function renderMediaTile(item: SidebarMediaItem) {
+        const isVideo = isVideoMedia(item);
+
+        return (
+            <button
+                key={item.id}
+                type="button"
+                className="chat-info-media-tile"
+                aria-label={isVideo ? "Xem video chia sẻ" : "Xem ảnh chia sẻ"}
+                onClick={() => setPreviewMedia(item)}
+            >
+                {isVideo ? (
+                    <>
+                        <video
+                            src={item.url}
+                            muted
+                            preload="metadata"
+                            playsInline
+                        />
+                        <span className="chat-info-media-tile__play" aria-hidden="true">
+                            <Play size={15} fill="currentColor" strokeWidth={0} />
+                        </span>
+                    </>
+                ) : (
+                    <img src={item.url} alt="Ảnh chia sẻ" loading="lazy" />
+                )}
+            </button>
+        );
     }
 
     return (
@@ -184,7 +221,6 @@ export default function ChatInfoSidebar({
                     <X size={18} />
                 </button>
             </div>
-
             {isMembersSubView ? (
                 <div className="chat-info-sidebar__scroll">
                     <div className="chat-info-members-top">
@@ -273,16 +309,7 @@ export default function ChatInfoSidebar({
                                 </div>
                             ) : (
                                 <div className="chat-info-media-grid chat-info-media-grid--full">
-                                    {mediaItems.map(item => (
-                                        <button
-                                            key={item.id}
-                                            type="button"
-                                            className="chat-info-media-tile"
-                                            onClick={() => setPreviewImage(item.url)}
-                                        >
-                                            <img src={item.url} alt="Ảnh chia sẻ" loading="lazy" />
-                                        </button>
-                                    ))}
+                                    {mediaItems.map(renderMediaTile)}
                                 </div>
                             )
                         )}
@@ -424,7 +451,6 @@ export default function ChatInfoSidebar({
                             </button>
                         </div>
                     </div>
-
                     {type === "group" && (
                         <div className="chat-info-block">
                             <button
@@ -511,7 +537,6 @@ export default function ChatInfoSidebar({
                             )}
                         </div>
                     )}
-
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -554,7 +579,6 @@ export default function ChatInfoSidebar({
                             </div>
                         )}
                     </div>
-
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -578,16 +602,7 @@ export default function ChatInfoSidebar({
                                     </div>
                                 ) : (
                                     <div className="chat-info-media-grid">
-                                        {mediaItems.slice(0, 6).map(item => (
-                                            <button
-                                                key={item.id}
-                                                type="button"
-                                                className="chat-info-media-tile"
-                                                onClick={() => setPreviewImage(item.url)}
-                                            >
-                                                <img src={item.url} alt="Ảnh chia sẻ" loading="lazy" />
-                                            </button>
-                                        ))}
+                                        {mediaItems.slice(0, 6).map(renderMediaTile)}
                                     </div>
                                 )}
 
@@ -601,7 +616,6 @@ export default function ChatInfoSidebar({
                             </div>
                         )}
                     </div>
-
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -657,7 +671,6 @@ export default function ChatInfoSidebar({
                             </div>
                         )}
                     </div>
-
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -714,22 +727,8 @@ export default function ChatInfoSidebar({
                             </div>
                         )}
                     </div>
-
-                    <div className="chat-info-block">
-                        <button
-                            type="button"
-                            className="chat-info-block__header"
-                            aria-expanded={openSections.privacy}
-                            onClick={() => toggleSection("privacy")}
-                        >
-                            <span>Thiết lập bảo mật</span>
-                            <ChevronDown
-                                size={17}
-                                className={`chat-info-chevron${openSections.privacy ? " is-open" : ""}`}
-                            />
-                        </button>
-
-                        {openSections.privacy && (
+                    {(onBlockMessages || onDeleteConversation) && (
+                        <div className="chat-info-block">
                             <div className="chat-info-block__body">
                                 {onBlockMessages && (
                                     <button
@@ -743,47 +742,24 @@ export default function ChatInfoSidebar({
                                         <span className="chat-info-row__text">Chặn tin nhắn</span>
                                     </button>
                                 )}
-                                {!confirmDelete ? (
+
+                                {onDeleteConversation && (
                                     <button
                                         type="button"
                                         className="chat-info-row chat-info-row--danger"
-                                        onClick={() => setConfirmDelete(true)}
+                                        onClick={onDeleteConversation}
                                     >
                                         <span className="chat-info-row__icon">
-                                            <Trash2 size={16} />
+                                            <Trash2 size={16} aria-hidden="true" />
                                         </span>
                                         <span className="chat-info-row__text">Xóa cuộc hội thoại</span>
                                     </button>
-                                ) : (
-                                    <div className="chat-info-confirm-box">
-                                        <p>Xóa tất cả tin nhắn ở phía bạn?</p>
-                                        <div className="chat-info-confirm-box__btns">
-                                            <button
-                                                type="button"
-                                                className="chat-info-btn"
-                                                onClick={() => setConfirmDelete(false)}
-                                            >
-                                                Hủy
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="chat-info-btn chat-info-btn--danger"
-                                                onClick={() => {
-                                                    setConfirmDelete(false);
-                                                    onDeleteConversation?.();
-                                                }}
-                                            >
-                                                Xóa
-                                            </button>
-                                        </div>
-                                    </div>
                                 )}
                             </div>
-                        )}
-                    </div>
+                        </div>
+                    )}
                 </div>
             )}
-
             <dialog
                 ref={leaveDialog}
                 className="chat-info-leave-dialog"
@@ -807,26 +783,38 @@ export default function ChatInfoSidebar({
                 </div>
             </dialog>
 
-            {previewImage && (
+            {previewMedia && (
                 <div
                     className="chat-info-lightbox"
                     role="dialog"
                     aria-modal="true"
-                    onClick={() => setPreviewImage(null)}
+                    aria-label="Xem trước phương tiện"
+                    onClick={() => setPreviewMedia(null)}
                 >
                     <button
                         type="button"
                         className="chat-info-lightbox__close"
-                        aria-label="Đóng ảnh"
-                        onClick={() => setPreviewImage(null)}
+                        aria-label="Đóng xem trước"
+                        onClick={() => setPreviewMedia(null)}
                     >
                         <X size={20} />
                     </button>
-                    <img
-                        src={previewImage}
-                        alt="Xem ảnh phóng to"
+
+                    <div
+                        className="chat-info-lightbox__content"
                         onClick={e => e.stopPropagation()}
-                    />
+                    >
+                        {isVideoMedia(previewMedia) ? (
+                            <video
+                                src={previewMedia.url}
+                                controls
+                                autoPlay
+                                playsInline
+                            />
+                        ) : (
+                            <img src={previewMedia.url} alt="Xem ảnh phóng to" />
+                        )}
+                    </div>
                 </div>
             )}
         </aside>

@@ -9,7 +9,6 @@
     box-sizing: border-box;
     color: light-dark(#111827, var(--chat-text));
 }
-
 .chat-info-sidebar__header {
     position: relative;
     display: flex;
@@ -77,7 +76,6 @@
 .chat-info-sidebar__scroll::-webkit-scrollbar-track {
     background: transparent;
 }
-
 .chat-info-profile {
     display: flex;
     flex-direction: column;
@@ -155,7 +153,6 @@
     font-size: 12px;
     color: light-dark(#6b7280, var(--chat-muted));
 }
-
 .chat-info-actions {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -203,7 +200,6 @@
     color: light-dark(#536dfe, var(--chat-primary));
     font-weight: 600;
 }
-
 .chat-info-block {
     border-top: 6px solid #f3f4f6;
     padding: 4px 0;
@@ -242,7 +238,6 @@
     flex-direction: column;
     padding: 0 0 8px;
 }
-
 .chat-info-row {
     width: 100%;
     display: flex;
@@ -319,7 +314,6 @@
     background: #fef2f2;
     color: #dc2626;
 }
-
 .chat-info-members-top {
     padding: 12px 16px 4px;
 }
@@ -409,43 +403,6 @@
     font-size: 11.5px;
     color: light-dark(#6b7280, var(--chat-muted));
 }
-
-.chat-info-btn {
-    padding: 7px 10px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--inbox-muted);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.chat-info-btn:hover {
-    background: var(--inbox-soft);
-}
-
-.chat-info-btn--danger {
-    color: light-dark(#c52222, #ff9999);
-}
-
-.chat-info-confirm-box {
-    padding: 10px 16px 4px;
-}
-
-.chat-info-confirm-box p {
-    margin: 0 0 4px;
-    font-size: 14px;
-    line-height: 1.4;
-    color: inherit;
-}
-
-.chat-info-confirm-box__btns {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-}
-
 .chat-info-media-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -478,7 +435,6 @@
 .chat-info-media-tile:hover img {
     transform: scale(1.05);
 }
-
 .chat-info-list {
     padding: 6px 0;
 }
@@ -540,7 +496,6 @@
     color: light-dark(#9ca3af, var(--chat-muted));
     flex-shrink: 0;
 }
-
 .chat-info-empty {
     display: flex;
     flex-direction: column;
@@ -572,7 +527,6 @@
 .chat-info-view-all:hover {
     background: light-dark(#dfe3e8, var(--chat-soft));
 }
-
 .chat-info-archive {
     display: flex;
     flex-direction: column;
@@ -602,7 +556,6 @@
     color: light-dark(#536dfe, var(--chat-primary));
     border-bottom-color: #536dfe;
 }
-
 .chat-info-lightbox {
     position: fixed;
     inset: 0;
@@ -633,6 +586,79 @@
     display: grid;
     place-items: center;
     cursor: pointer;
+}
+
+@media (max-width: 960px) {
+    .chat-info-sidebar {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        box-shadow: -6px 0 24px rgba(17, 24, 39, 0.14);
+    }
+}
+.chat-info-media-tile {
+    position: relative;
+}
+
+.chat-info-media-tile video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #000000;
+}
+
+.chat-info-media-tile__play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.65);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.chat-info-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(0, 0, 0, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.chat-info-lightbox__close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.chat-info-lightbox__content img,
+.chat-info-lightbox__content video {
+    max-width: min(90vw, 960px);
+    max-height: 85vh;
+    border-radius: 12px;
+    display: block;
+    background: #000000;
 }
 
 .chat-info-leave-dialog {
@@ -690,15 +716,4 @@
 .chat-info-leave-dialog__actions .chat-info-leave-dialog__confirm {
     background: #dc2626;
     color: #ffffff;
-}
-
-@media (max-width: 960px) {
-    .chat-info-sidebar {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 30;
-        box-shadow: -6px 0 24px rgba(17, 24, 39, 0.14);
-    }
 }
