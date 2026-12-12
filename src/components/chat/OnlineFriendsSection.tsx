@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import "./OnlineFriendsSection.css";
 
 export type OnlineFriendData = {
@@ -41,12 +42,7 @@ function OnlineFriendsSection({friends, onFriendClick, onCreateStoryClick,}: Onl
                 >
                     <span className="online-friends__story">
                         <span className="online-friends__story-inner">
-                            <span
-                                className="material-symbols-outlined"
-                                aria-hidden="true"
-                            >
-                                add
-                            </span>
+                            <Plus size={24} aria-hidden="true" />
                         </span>
 
                         <span className="online-friends__story-badge">

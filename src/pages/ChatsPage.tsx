@@ -18,6 +18,7 @@ import {
     type ConversationPreview,
 } from "../hooks/useConversationPreviews";
 import "./ChatsPage.css";
+import { useOnlinePresence } from "../hooks/useOnlinePresence";
 import { useUnreadCounts } from "../hooks/useUnreadCounts";
 
 const chatActions = {
@@ -63,7 +64,8 @@ function toConversation(
     item: ChatListItem,
     preview: ConversationPreview | undefined,
     unreadCount: number,
-    isCurrent: boolean
+    isCurrent: boolean,
+    online: boolean
 ): Conversation {
     const group = item.type === 1;
 
@@ -79,7 +81,7 @@ function toConversation(
         messageKind: preview?.kind ?? "text",
         unreadCount,
         pinned: false,
-        online: false,
+        online,
     };
 }
 
@@ -157,12 +159,24 @@ export default function ChatsPage() {
         chats.set(id, { name, type, actionTime: "" });
     }
 
+    const peers = Array.from(chats.values())
+        .filter(item => item.type === 0)
+        .map(item => item.name)
+        .sort();
+
+    if (selected?.type === "direct") {
+        peers.unshift(selected.name);
+    }
+
+    const presence = useOnlinePresence(connected ? username : null, peers);
+
     const all = Array.from(chats, ([id, item]) =>
         toConversation(
             item,
             previews.get(id),
             unreadCounts.get(id) ?? 0,
-            selected?.id === id
+            selected?.id === id,
+            item.type === 0 && presence.get(item.name) === true
         )
     ).sort((a, b) =>
         (previews.get(b.id)?.order ?? 0) - (previews.get(a.id)?.order ?? 0)
@@ -318,7 +332,8 @@ export default function ChatsPage() {
                             )}
                             <div className="inbox-chat-body">
                                 <ChatDetail key={selected.id} conversationId={selected.id} name={selected.name}
-                                            type={selected.type} onBack={() => setSelected(null)}
+                                            type={selected.type} online={selected.type === "direct" ? presence.get(selected.name) : undefined}
+                                            onBack={() => setSelected(null)}
                                             onVideoCall={selected.type === "direct" ? () => videoCall.invite(selected.name) : undefined} />
                             </div>
                         </>

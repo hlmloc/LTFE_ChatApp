@@ -7,9 +7,9 @@
     padding: 12px 20px;
     box-sizing: border-box;
 
-    background: #ffffff;
-    border-bottom: 1px solid #e5e7eb;
-    color: #111827;
+    background: light-dark(#ffffff, var(--chat-surface));
+    border-bottom: 1px solid light-dark(#e5e7eb, var(--chat-border));
+    color: light-dark(#111827, var(--chat-text));
 }
 
 .header-left {
@@ -20,10 +20,11 @@
 }
 
 .header-left > .btn-header-icon {
-    color: #111827;
+    color: light-dark(#111827, var(--chat-text));
 }
 
 .header-avatar {
+    position: relative;
     width: 48px;
     height: 48px;
     border-radius: 50%;
@@ -35,13 +36,13 @@
 }
 
 .header-avatar--direct {
-    background: #efeff3;
-    color: #494954;
+    background: light-dark(#efeff3, var(--chat-soft));
+    color: light-dark(#494954, var(--chat-muted));
 }
 
 .header-avatar--group {
-    background: #edeaff;
-    color: #4939bd;
+    background: light-dark(#edeaff, var(--chat-soft));
+    color: light-dark(#4939bd, var(--chat-primary));
 }
 
 .header-user-info {
@@ -51,14 +52,14 @@
 }
 
 .user-name {
-    color: #111827;
+    color: light-dark(#111827, var(--chat-text));
     font-size: 16px;
     font-weight: 650;
     line-height: 1.3;
 }
 
 .user-status {
-    color: #8e8e8e;
+    color: light-dark(#8e8e8e, var(--chat-muted));
     font-size: 12px;
 }
 
@@ -76,20 +77,32 @@
 
     border: none;
     background: transparent;
-    color: #111827;
+    color: light-dark(#111827, var(--chat-text));
     cursor: pointer;
     transition: color 0.2s ease;
 }
 
 .btn-header-icon:hover {
-    color: #6366f1;
+    color: light-dark(#6366f1, var(--chat-primary));
 }
 
 .btn-header-icon--active {
-    color: #6366f1;
+    color: light-dark(#6366f1, var(--chat-primary));
 }
 
 .btn-header-icon:disabled {
     color: #a1a1aa;
     cursor: not-allowed;
+}
+
+.header-avatar__online {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #006c49;
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { LogOut, MessageSquare, Moon, Sun } from "lucide-react";
+import { LogOut, MessageSquare } from "lucide-react";
+import ThemeToggle from "../ThemeToggle";
 
 import { authSessionManager } from "../../services/AuthSessionManager";
 import "./BottomNavigation.css";
@@ -10,29 +11,18 @@ type BottomNavigationProps = {
     connected?: boolean;
     onUnavailable?: (page: string) => void;
     onLogoutError?: (message: string) => void;
-    isDark?: boolean;
-    onToggleTheme?: () => void;
 };
 
 function BottomNavigation({
                               username,
                               connected = false,
                               onLogoutError,
-                              isDark: controlledDark,
-                              onToggleTheme,
                           }: BottomNavigationProps) {
     const navigate = useNavigate();
-    const [localDark, setLocalDark] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
 
-    const isDark = controlledDark ?? localDark;
     const displayName = username?.trim() || "Người dùng";
     const initials = displayName.slice(0, 2).toUpperCase();
-
-    function handleToggleTheme() {
-        setLocalDark((prev) => !prev);
-        onToggleTheme?.();
-    }
 
     async function handleLogout() {
         if (loggingOut) return;
@@ -85,20 +75,7 @@ function BottomNavigation({
 
                 {/* Cụm dưới: Sáng/Tối & Đăng xuất */}
                 <div className="bottom-navigation__group bottom-navigation__group--bottom">
-                    <button
-                        type="button"
-                        className="bottom-navigation__item"
-                        aria-pressed={isDark}
-                        title={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
-                        onClick={handleToggleTheme}
-                    >
-                        {isDark ? (
-                            <Sun size={22} aria-hidden="true" />
-                        ) : (
-                            <Moon size={22} aria-hidden="true" />
-                        )}
-                        <span>{isDark ? "Sáng" : "Tối"}</span>
-                    </button>
+                    <ThemeToggle sidebar />
 
                     <button
                         type="button"

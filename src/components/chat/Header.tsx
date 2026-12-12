@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import "./Header.css";
 
 type HeaderProps = {
@@ -22,12 +23,7 @@ function Header({onSearchClick, onProfileClick,}: HeaderProps) {
                         className="chat-header__button"
                         aria-label="Tìm kiếm"
                         onClick={onSearchClick}>
-            <span
-                className="material-symbols-outlined"
-                aria-hidden="true"
-            >
-              search
-            </span>
+                        <Search size={22} aria-hidden="true" />
                     </button>
                     <button
                         type="button"

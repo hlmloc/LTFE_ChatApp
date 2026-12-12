@@ -10,7 +10,6 @@ import ChatInfoSidebar, {
     type SidebarLinkItem,
     type SidebarMediaItem,
 } from "../components/chat_detail/ChatInfoSidebar";
-import { conversationService } from "../services/ConversationService";
 import { messageService } from "../services/MessageService";
 import { roomService } from "../services/RoomService";
 import {
@@ -40,6 +39,7 @@ type ChatDetailProps = {
     conversationId: string;
     name: string;
     type: "direct" | "group";
+    online?: boolean;
     onBack?: () => void;
     onVideoCall?: () => void;
 };
@@ -83,6 +83,7 @@ export default function ChatDetail({
                                        conversationId,
                                        name,
                                        type,
+                                       online,
                                        onBack,
                                        onVideoCall,
                                    }: ChatDetailProps) {
@@ -184,7 +185,6 @@ export default function ChatDetail({
         };
     }, [messages, currentChatName, name]);
     const draftKey = getDraftKey(username, type, name);
-    const [online, setOnline] = useState<boolean>();
     const [searchOpen, setSearchOpen] = useState(false);
     const [infoOpen, setInfoOpen] = useState(false);
     const [messageQuery, setMessageQuery] = useState("");
@@ -504,21 +504,6 @@ export default function ChatDetail({
             unsubscribe();
         };
     }, [username, name, type, dispatch]);
-
-    useEffect(() => {
-        if (type !== "direct") {
-            setOnline(undefined);
-            return;
-        }
-
-        let active = true;
-        conversationService.checkUserOnline(name).then(result => {
-            if (active) setOnline(result);
-        }).catch(() => {
-        });
-
-        return () => { active = false; };
-    }, [name, type]);
 
     return (
         <div

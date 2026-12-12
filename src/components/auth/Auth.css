@@ -6,7 +6,7 @@
     display: grid;
     place-items: center;
     padding: clamp(18px, 4vw, 46px);
-    background: linear-gradient(90deg, #47438c 0 50%, #f2f7fa 50% 100%);
+    background: linear-gradient(90deg, light-dark(#47438c, #282744) 0 50%, light-dark(#f2f7fa, var(--chat-background)) 50% 100%);
     color: var(--auth-ink);
 }
 
@@ -18,7 +18,7 @@
     overflow: hidden;
     border-radius: 26px;
     box-shadow: 0 24px 75px rgba(30, 27, 64, 0.18);
-    background: #fff;
+    background: light-dark(#fff, var(--chat-surface));
 }
 
 .auth-page .auth-story {
@@ -99,7 +99,7 @@
     align-items: center;
     min-width: 0;
     padding: 40px clamp(25px, 5vw, 65px);
-    background: #fff;
+    background: light-dark(#fff, var(--chat-surface));
 }
 
 .auth-page .auth-brand {
@@ -127,7 +127,7 @@
 
 .auth-page .auth-main__content h1 {
     margin: 0 0 36px;
-    color: #161728;
+    color: light-dark(#161728, var(--chat-text));
     font-size: clamp(26px, 2.6vw, 32px);
     font-weight: 700;
     line-height: 1.2;
@@ -166,8 +166,8 @@
     border: 1px solid #e4e6ec;
     border-radius: 999px;
     outline: none;
-    background: #f5f7fa;
-    color: #1b1e35;
+    background: light-dark(#f5f7fa, var(--chat-soft));
+    color: light-dark(#1b1e35, var(--chat-text));
     font: inherit;
     font-size: 13px;
     transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
@@ -178,13 +178,13 @@
 }
 
 .auth-page .auth-field input::placeholder {
-    color: #8e93a3;
+    color: light-dark(#8e93a3, var(--chat-muted));
     opacity: 1;
 }
 
 .auth-page .auth-field input:focus {
     border-color: #786ee5;
-    background: #fff;
+    background: light-dark(#fff, var(--chat-surface));
     box-shadow: 0 0 0 3px rgba(68, 55, 198, 0.1);
 }
 
@@ -206,12 +206,12 @@
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: #858da2;
+    color: light-dark(#858da2, var(--chat-muted));
     cursor: pointer;
 }
 
 .auth-page .auth-field__toggle:hover {
-    background: #ebeafc;
+    background: light-dark(#ebeafc, var(--chat-soft));
     color: var(--auth-primary);
 }
 
@@ -223,7 +223,7 @@
     border: 0;
     border-radius: 999px;
     background: var(--auth-primary);
-    color: #fff;
+    color: var(--chat-on-primary, #fff);
     font: inherit;
     font-size: 14px;
     font-weight: 650;
@@ -232,7 +232,7 @@
 }
 
 .auth-page .auth-submit:hover:not(:disabled) {
-    background: #4b3bd7;
+    background: light-dark(#4b3bd7, var(--chat-primary-hover));
 }
 
 .auth-page .auth-submit:disabled {
@@ -242,7 +242,7 @@
 
 .auth-page .auth-main__switch {
     margin: 25px 0 0;
-    color: #8c92a0;
+    color: light-dark(#8c92a0, var(--chat-muted));
     font-size: 12px;
     line-height: 1.6;
 }
@@ -290,7 +290,7 @@
 @media (max-width: 760px) {
     .auth-page {
         padding: 16px;
-        background: #f1f2fa;
+        background: light-dark(#f1f2fa, var(--chat-soft));
     }
 
     .auth-page .auth-shell {

@@ -9,7 +9,7 @@
     min-height: 0;
 
     overflow: hidden;
-    background: #ffffff;
+    background: light-dark(#ffffff, var(--chat-surface));
     border-radius: 22px;
     box-sizing: border-box;
 }
@@ -34,8 +34,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 8px 16px;
-    border-top: 1px solid #e5e7eb;
-    background: #f3f4f6;
+    border-top: 1px solid light-dark(#e5e7eb, var(--chat-border));
+    background: light-dark(#f3f4f6, var(--chat-soft));
     font-size: 13px;
 }
 
@@ -54,14 +54,14 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: #4b5563;
+    color: light-dark(#4b5563, var(--chat-muted));
     cursor: pointer;
 }
 
 .reply-draft button:hover,
 .edit-draft button:hover {
-    background: #e5e7eb;
-    color: #111827;
+    background: light-dark(#e5e7eb, var(--chat-soft));
+    color: light-dark(#111827, var(--chat-text));
 }
 
 .reply-draft span {
