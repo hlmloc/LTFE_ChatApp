@@ -90,7 +90,7 @@ function save(username: string, users: Map<string, BlockState>) {
         localStorage.setItem(`blocked-users:${username}`, JSON.stringify([...users]));
         listeners.forEach(notify => notify());
     } catch {
-        window.alert("Không lưu được trạng thái chặn. Hãy kiểm tra quyền lưu trữ của trình duyệt.");
+        return "Không lưu được trạng thái chặn. Hãy kiểm tra quyền lưu trữ của trình duyệt.";
     }
 }
 
@@ -127,9 +127,8 @@ export function setBlocked(username: string, peer: string, block: boolean) {
     try {
         webSocketService.send("SEND_CHAT", { type: "people", to: peer, mes: encodeMessage(packet) });
     } catch {
-        window.alert("Không gửi được thay đổi. Hãy kiểm tra kết nối và thử lại.");
-        return;
+        return "Không gửi được thay đổi. Hãy kiểm tra kết nối và thử lại.";
     }
     users.set(peer, { ...state, blockedByMe: block, blockedByMeAt: packet.version });
-    save(username, users);
+    return save(username, users);
 }

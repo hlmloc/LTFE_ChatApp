@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyBlockEvents, blockedSince, blockTime, setBlocked, type BlockState } from "../data/blockedUsers";
+import { applyBlockEvents, blockedSince, blockTime, type BlockState } from "../data/blockedUsers";
 import { Ban, X } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 
@@ -37,7 +37,8 @@ import {
 } from "../data/messageProtocol";
 import { parseStickerMessage } from "../data/stickers";
 import { getDraftKey } from "../data/messageDrafts";
-import { clearLocalHistory, localHistory, onHistoryCleared } from "../data/localHistory";
+import { useConversationAction } from "../hooks/useConversationAction";
+import { localHistory, onHistoryCleared } from "../data/localHistory";
 
 import "./ChatDetail.css";
 
@@ -97,6 +98,7 @@ export default function ChatDetail({
                                        onAudioCall,
                                        onVideoCall,
                                    }: ChatDetailProps) {
+    const requestAction = useConversationAction();
     const since = blockTime(blockState);
     const blocked = Boolean(blockState?.blockedByMe || blockState?.blockedByOther);
     const dispatch = useDispatch<AppDispatch>();
@@ -589,7 +591,7 @@ export default function ChatDetail({
 
                 if (type === "direct") {
                     if (
-                        decodeMessage(data.mes)?.kind === "block" ||
+                        ["friend", "block"].includes(decodeMessage(data.mes)?.kind ?? "") ||
                         blockedSince(username, name) ||
                         data.type !== 0 ||
                         data.to !== username ||
@@ -773,7 +775,7 @@ export default function ChatDetail({
                             {blockState?.blockedByMe ? `Bạn đã chặn ${displayName}` : `${displayName} đã chặn bạn`}
                         </span>
                         {blockState?.blockedByMe && (
-                            <button type="button" onClick={() => username && setBlocked(username, name, false)}>
+                            <button type="button" onClick={() => requestAction("unblock", name, conversationId)}>
                                 Bỏ chặn người dùng
                             </button>
                         )}
@@ -839,8 +841,8 @@ export default function ChatDetail({
                     onClose={() => setInfoOpen(false)}
                     onOpenSearch={() => setSearchOpen(true)}
                     onOpenTheme={() => openSetting("theme")}
-                    onDeleteConversation={() => username && clearLocalHistory(username, conversationId)}
-                    onBlockMessages={type === "direct" && username ? () => setBlocked(username, name, true) : undefined}
+                    onDeleteConversation={() => requestAction("delete", name, conversationId)}
+                    onBlockMessages={type === "direct" && username ? () => requestAction("block", name, conversationId) : undefined}
                     onOpenNickname={type === "direct" ? () => openSetting("nickname") : undefined}
                 />
             )}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { decodeMessage } from "../data/messageProtocol";
+import { isFriend } from "../data/friends";
 import { blockedSince } from "../data/blockedUsers";
 import { onHistoryCleared } from "../data/localHistory";
 import { webSocketService } from "../services/WebSocketService";
@@ -102,10 +103,11 @@ export function useUnreadCounts(
                     msg.name === username
                 ) return;
 
-                if (msg.type === 0 && (msg.to !== username || blockedSince(username, msg.name))) return;
+                if (msg.type === 0 && (msg.to !== username || !isFriend(username, msg.name) || blockedSince(username, msg.name))) return;
 
                 const packet = decodeMessage(msg.mes);
                 if (
+                    packet?.kind === "friend" ||
                     packet?.kind === "block" ||
                     packet?.kind === "setting" ||
                     packet?.kind === "seen" ||

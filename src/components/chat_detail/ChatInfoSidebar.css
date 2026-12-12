@@ -407,43 +407,6 @@
     color: light-dark(#6b7280, var(--chat-muted));
 }
 
-/* Shared small buttons */
-.chat-info-btn {
-    padding: 7px 10px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--inbox-muted);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.chat-info-btn:hover {
-    background: var(--inbox-soft);
-}
-
-.chat-info-btn--danger {
-    color: light-dark(#c52222, #ff9999);
-}
-
-.chat-info-confirm-box {
-    padding: 10px 16px 4px;
-}
-
-.chat-info-confirm-box p {
-    margin: 0 0 4px;
-    font-size: 14px;
-    line-height: 1.4;
-    color: inherit;
-}
-
-.chat-info-confirm-box__btns {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-}
-
 /* Media Grid */
 .chat-info-media-grid {
     display: grid;
