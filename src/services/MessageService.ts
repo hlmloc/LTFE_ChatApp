@@ -1,7 +1,7 @@
 import { webSocketService } from "./WebSocketService";
 import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
-import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord } from "../data/messageProtocol";
+import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord, type VideoAttachment, } from "../data/messageProtocol";
 
 import { createMessageId } from "../data/messageProtocol";
 import { blockedSince } from "../data/blockedUsers";
@@ -364,6 +364,39 @@ class MessageService {
             attachment: {
                 kind: "file",
                 ...file,
+            },
+            replyTo,
+        });
+
+        await webSocketService.waitUntilConnected();
+        sendChat(myUsername, chatType, to, wireMes);
+
+        return {
+            id: -Date.now(),
+            name: myUsername,
+            to,
+            mes: wireMes,
+            createAt: new Date().toISOString(),
+            type: chatType === "people" ? 0 : 1,
+        };
+    }
+    async sendVideoMessage(
+        to: string,
+        video: Omit<VideoAttachment, "kind">,
+        myUsername: string,
+        chatType: "people" | "room",
+        replyTo?: ReplyTarget,
+    ): Promise<Message> {
+        if (!to.trim()) {
+            throw new Error("Không tìm thấy người nhận hoặc nhóm");
+        }
+
+        const wireMes = encodeMessage({
+            kind: "attachment",
+            messageId: createMessageId(),
+            attachment: {
+                kind: "video",
+                ...video,
             },
             replyTo,
         });

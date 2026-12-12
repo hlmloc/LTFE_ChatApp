@@ -36,6 +36,16 @@ export type FileAttachment = {
     mimeType: string;
     size: number;
 };
+
+export type VideoAttachment = {
+    kind: "video";
+    url: string;
+    name: string;
+    mimeType: string;
+    size: number;
+    duration?: number;
+};
+
 export type CallRecord = {
     callKind: "audio" | "video";
     outcome: "completed" | "missed" | "declined" | "cancelled";
@@ -95,7 +105,7 @@ type Packet =
     | {
     kind: "attachment";
     messageId: string;
-    attachment: ImageAttachment | VoiceAttachment| FileAttachment;
+    attachment: ImageAttachment | VoiceAttachment| FileAttachment| VideoAttachment;
     replyTo?: ReplyTarget;
 }
     | { kind: "seen"; targetId: string }
@@ -108,7 +118,7 @@ export type DisplayMessage = Message & {
     edited?: boolean;
     recalled?: boolean;
     replyTo?: ReplyTarget;
-    attachment?: ImageAttachment | VoiceAttachment | FileAttachment;
+    attachment?: ImageAttachment | VoiceAttachment | FileAttachment | VideoAttachment;
     call?: CallRecord;
 };
 
@@ -235,10 +245,26 @@ export function decodeMessage(mes: string): Packet | null {
                 typeof attachment.size === "number" &&
                 Number.isFinite(attachment.size) &&
                 attachment.size >= 0;
+
+            const isValidVideo =
+                attachment?.kind === "video" &&
+                typeof attachment.url === "string" &&
+                attachment.url.startsWith("https://") &&
+                typeof attachment.name === "string" &&
+                typeof attachment.mimeType === "string" &&
+                attachment.mimeType.startsWith("video/") &&
+                typeof attachment.size === "number" &&
+                Number.isFinite(attachment.size) &&
+                attachment.size >= 0 &&
+                (attachment.duration === undefined ||
+                    (typeof attachment.duration === "number" &&
+                        Number.isFinite(attachment.duration) &&
+                        attachment.duration >= 0));
+
             if (
                 typeof packet.messageId !== "string" ||
                 !packet.messageId ||
-                (!isValidImage && !isValidVoice && !isValidFile)
+                (!isValidImage && !isValidVoice && !isValidFile && !isValidVideo)
             ) {
                 return null;
             }
