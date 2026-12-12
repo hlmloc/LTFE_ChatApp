@@ -126,7 +126,16 @@
     font-style: italic;
 }
 
-/* Bo góc gom nhóm kiểu IG */
+.bubble--call__content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bubble--call__content svg {
+    flex: none;
+}
+
 .message-row.other .bubble {
     border-top-left-radius: 5px;
     border-bottom-left-radius: 5px;
@@ -171,7 +180,6 @@
     color: light-dark(#6b7280, var(--chat-muted));
 }
 
-/* Hình ảnh & Sticker */
 .message-media-group {
     display: flex;
     flex-direction: column;
@@ -231,7 +239,6 @@
     outline-offset: 3px;
 }
 
-/* Bong bóng tin nhắn thoại kiểu Instagram */
 .message-voice {
     padding: 10px 12px;
     white-space: normal;
@@ -311,7 +318,7 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     user-select: none;
-}/* File đính kèm */
+}
 .message-file {
     display: flex;
     align-items: center;

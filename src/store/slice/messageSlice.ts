@@ -1,4 +1,4 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createAction, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { Message } from "../../types/message";
 
 interface MessageState {
@@ -110,5 +110,7 @@ export const {
     clearMessages,
     addMessage,
 } = messageSlice.actions;
+
+export const callRecordSent = createAction<Message>("messages/callRecordSent");
 
 export default messageSlice.reducer;

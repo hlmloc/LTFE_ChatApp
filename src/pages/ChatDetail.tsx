@@ -377,7 +377,7 @@ export default function ChatDetail({
         if (!content || content === message.mes.trim()) return;
 
         try {
-            if (!username || message.name !== username || message.recalled || parseStickerMessage(message.mes)) {
+            if (!username || message.name !== username || message.recalled || message.call || parseStickerMessage(message.mes)) {
                 throw new Error("Không thể chỉnh sửa tin nhắn này");
             }
 

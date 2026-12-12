@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { CallRecord } from "../data/messageProtocol";
 
 export type CallStatus = "outgoing" | "incoming" | "accepted";
 export type CallKind = "audio" | "video";
@@ -52,7 +53,7 @@ function mediaErrorMessage(error: unknown): string {
     return "Không thể thiết lập cuộc gọi.";
 }
 
-export function useVideoCall(username: string | null) {
+export function useVideoCall(username: string | null, onFinished?: (peer: string, record: CallRecord) => void) {
     const socketRef = useRef<WebSocket | null>(null);
     const callRef = useRef<VideoCallSession | null>(null);
     const peersRef = useRef<string[]>([]);
@@ -67,6 +68,9 @@ export function useVideoCall(username: string | null) {
     const [devices, setDevices] = useState<Record<DeviceKind, DeviceStatus>>({ audio: "off", video: "off" });
     const [remoteDevices, setRemoteDevices] = useState<RemoteDevices>({ audio: null, video: null });
     const [connectedAt, setConnectedAt] = useState<number | null>(null);
+    const connectedAtRef = useRef<number | null>(null);
+    const onFinishedRef = useRef(onFinished);
+    onFinishedRef.current = onFinished;
     const [deviceNotice, setDeviceNotice] = useState("");
     const signalingError = useRef("");
     const [mediaStatus, setMediaStatus] = useState<MediaStatus>("connecting");
@@ -105,7 +109,17 @@ export function useVideoCall(username: string | null) {
         rtc.remote.getTracks().forEach(track => track.stop());
     }
 
-    function finish(message = "") {
+    function finish(message = "", outcome?: CallRecord["outcome"]) {
+        const current = callRef.current;
+        const startedAt = connectedAtRef.current;
+        if (current && (current.status === "outgoing" || rtcRef.current?.initiator) &&
+            (startedAt !== null || outcome)) {
+            onFinishedRef.current?.(current.peer, {
+                callKind: current.kind,
+                outcome: startedAt !== null ? "completed" : outcome!,
+                duration: startedAt !== null ? Math.min(86400, Math.max(0, Math.floor((Date.now() - startedAt) / 1000))) : 0,
+            });
+        }
         releaseMedia();
         setLocalStream(null);
         setRemoteStream(null);
@@ -114,6 +128,7 @@ export function useVideoCall(username: string | null) {
         setDeviceNotice("");
         setRemoteDevices({ audio: null, video: null });
         setConnectedAt(null);
+        connectedAtRef.current = null;
         updateCall(null);
         if (message) setNotice(message);
     }
@@ -207,6 +222,7 @@ export function useVideoCall(username: string | null) {
     function startMedia(session: VideoCallSession, initiator: boolean) {
         updateCall({ ...session, status: "accepted" });
         setMediaStatus("connecting");
+        connectedAtRef.current = null;
         setDevices({ audio: "loading", video: session.kind === "video" ? "loading" : "off" });
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
             send("end", session);
@@ -255,7 +271,8 @@ export function useVideoCall(username: string | null) {
             if (pc.connectionState === "connected") {
                 window.clearTimeout(rtc.timeout);
                 setMediaStatus("connected");
-                setConnectedAt(current => current ?? Date.now());
+                if (connectedAtRef.current === null) connectedAtRef.current = Date.now();
+                setConnectedAt(connectedAtRef.current);
                 publishDevice(rtc, "audio");
                 if (session.kind === "video") publishDevice(rtc, "video");
             } else if (pc.connectionState === "disconnected") {
@@ -316,7 +333,7 @@ export function useVideoCall(username: string | null) {
             const current = callRef.current;
             if (current?.id !== session.id || current.status === "accepted") return;
             send(current.status === "outgoing" ? "cancel" : "missed", current);
-            finish(current.status === "incoming" ? `Cuộc gọi nhỡ từ ${current.peer}.` : "Cuộc gọi không được trả lời.");
+            finish(current.status === "incoming" ? `Cuộc gọi nhỡ từ ${current.peer}.` : "Cuộc gọi không được trả lời.", current.status === "outgoing" ? "missed" : undefined);
         }, CALL_TIMEOUT);
     }
 
@@ -379,7 +396,7 @@ export function useVideoCall(username: string | null) {
                         );
                         peersRef.current = users;
                         if (callRef.current && !users.includes(callRef.current.peer)) {
-                            finish(callRef.current.status === "incoming" ? `Cuộc gọi nhỡ từ ${callRef.current.peer}.` : "Đối phương đã ngắt kết nối.");
+                            finish(callRef.current.status === "incoming" ? `Cuộc gọi nhỡ từ ${callRef.current.peer}.` : "Đối phương đã ngắt kết nối.", callRef.current.status === "outgoing" ? "missed" : undefined);
                         }
                         return;
                     }
@@ -404,9 +421,9 @@ export function useVideoCall(username: string | null) {
                     if (data.type === "accept" && current.status === "outgoing") {
                         startMedia(current, true);
                     } else if (data.type === "reject" && current.status === "outgoing") {
-                        finish("Đối phương đã từ chối cuộc gọi.");
+                        finish("Đối phương đã từ chối cuộc gọi.", "declined");
                     } else if (data.type === "missed" && current.status === "outgoing") {
-                        finish("Cuộc gọi không được trả lời.");
+                        finish("Cuộc gọi không được trả lời.", "missed");
                     } else if (data.type === "cancel" && current.status !== "outgoing") {
                         finish(current.status === "incoming" ? `Cuộc gọi nhỡ từ ${current.peer}.` : "Đối phương đã hủy cuộc gọi.");
                     } else if (data.type === "end") {
@@ -509,7 +526,7 @@ export function useVideoCall(username: string | null) {
         const current = callRef.current;
         if (!current) return;
         send(current.status === "incoming" ? "reject" : current.status === "outgoing" ? "cancel" : "end", current);
-        finish();
+        finish("", current.status === "outgoing" ? "cancelled" : undefined);
     }
 
     return { call, mediaStatus, connectedAt, localStream, remoteStream, devices, remoteDevices, deviceNotice, toggleDevice, notice, clearNotice: () => setNotice(""), invite, accept, closeCall };

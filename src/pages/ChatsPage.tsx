@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, LogIn, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
 import BottomNavigation from "../components/chat/BottomNavigation";
 import ChatSearchBar from "../components/chat/ChatSearchBar";
 import ConversationFilters from "../components/chat/ConversationFilters";
 import ConversationList from "../components/chat/ConversationList";
 import { conversationService, type ChatListItem } from "../services/ConversationService";
+import { messageService } from "../services/MessageService";
 import { roomService } from "../services/RoomService";
-import type { RootState } from "../store/Store";
+import { store, type AppDispatch, type RootState } from "../store/Store";
+import { addMessage, callRecordSent } from "../store/slice/messageSlice";
 import type { ChatFilter, Conversation } from "../types/chat";
 import ChatDetail from "./ChatDetail";
 import VideoCall from "../components/call/VideoCall";
@@ -90,9 +92,9 @@ function errorText(error: unknown, fallback: string) {
 }
 
 export default function ChatsPage() {
+    const dispatch = useDispatch<AppDispatch>();
     const { username, isAuthenticated, connectionStatus } = useSelector((state: RootState) => state.auth);
     const connected = isAuthenticated && connectionStatus === "connected";
-    const videoCall = useVideoCall(username);
     const [reload, setReload] = useState(0);
     const [list, setList] = useState({ version: -1, items: [] as ChatListItem[], error: "" });
     const [roomChanges, setRoomChanges] = useState(new Map<string, boolean>());
@@ -101,6 +103,16 @@ export default function ChatsPage() {
     const [selected, setSelected] = useState<SelectedChat | null>(null);
     const unreadCounts = useUnreadCounts(username, connected, selected?.id ?? null);
     const [notice, setNotice] = useState("");
+    const videoCall = useVideoCall(username, (peer, record) => {
+        if (!username) return;
+        void messageService.sendCallRecord(peer, username, record).then(message => {
+            if (selected?.type === "direct" && selected.name === peer && store.getState().messages.currentChatName === peer) {
+                dispatch(addMessage(message));
+            } else {
+                dispatch(callRecordSent(message));
+            }
+        }).catch(() => setNotice("Không thể lưu lịch sử cuộc gọi."));
+    });
     const [leaving, setLeaving] = useState(false);
     const [action, setAction] = useState<ChatAction>("direct");
     const [name, setName] = useState("");

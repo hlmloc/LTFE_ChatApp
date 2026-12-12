@@ -10,7 +10,7 @@ import type { ChatListItem } from "../services/ConversationService";
 import { messageService } from "../services/MessageService";
 import { webSocketService } from "../services/WebSocketService";
 import { messageEvents } from "../store/Store";
-import { addMessage } from "../store/slice/messageSlice";
+import { addMessage, callRecordSent } from "../store/slice/messageSlice";
 import type { Message } from "../types/message";
 
 export type ConversationPreview = {
@@ -196,11 +196,17 @@ export function useConversationPreviews(username: string | null, connected: bool
                 if (action.payload.name === username) receive(action.payload);
             },
         });
+        const stopCallRecord = messageEvents.startListening({
+            actionCreator: callRecordSent,
+            effect: action => {
+                if (action.payload.name === username) receive(action.payload);
+            },
+        });
         const stopRemote = webSocketService.subscribe("SEND_CHAT", response => {
             const record = response.status === "success" ? asMessage(response.data) : undefined;
             if (record && record.name !== username) receive(record);
         });
-        return () => { stopLocal(); stopRemote(); };
+        return () => { stopLocal(); stopCallRecord(); stopRemote(); };
     }, [cache, connected, username]);
 
     useEffect(() => {
