@@ -76,7 +76,7 @@ type ChatInfoSidebarProps = {
     onDeleteConversation?: () => void;
 };
 
-type SectionKey = "members" | "customize" | "media" | "files" | "links";
+type SectionKey = "members" | "management" | "customize" | "media" | "files" | "links";
 type ArchiveTab = "media" | "files" | "links";
 
 function isVideoMedia(item: SidebarMediaItem): boolean {
@@ -109,6 +109,8 @@ export default function ChatInfoSidebar({
                                             onDeleteConversation,
                                         }: ChatInfoSidebarProps) {
     const [localPinned, setLocalPinned] = useState(false);
+    const [confirmLeave, setConfirmLeave] = useState(false);
+    const leaveDialog = useRef<HTMLDialogElement>(null);
     const [membersViewOpen, setMembersViewOpen] = useState(false);
     const [archiveTab, setArchiveTab] = useState<ArchiveTab | null>(null);
     const [previewMedia, setPreviewMedia] = useState<SidebarMediaItem | null>(null);
@@ -726,7 +728,6 @@ export default function ChatInfoSidebar({
                         )}
                     </div>
 
-                    {/* Các nút thao tác độc lập ở cuối (không nằm trong khối gập) */}
                     {(onBlockMessages || onDeleteConversation) && (
                         <div className="chat-info-block">
                             <div className="chat-info-block__body">
@@ -783,7 +784,6 @@ export default function ChatInfoSidebar({
                 </div>
             </dialog>
 
-            {/* Modal xem trước Ảnh / Video */}
             {previewMedia && (
                 <div
                     className="chat-info-lightbox"
