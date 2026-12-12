@@ -264,7 +264,6 @@ export default function ChatsPage() {
     async function leaveRoom() {
         const room = selected;
         if (room?.type !== "group" || leaving || !connected) return;
-        if (!window.confirm(`Rời phòng "${room.name}"?`)) return;
         setLeaving(true);
         try {
             await roomService.outRoom(room.name);

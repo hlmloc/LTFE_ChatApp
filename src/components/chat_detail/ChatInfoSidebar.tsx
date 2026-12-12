@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
     Ban,
@@ -101,6 +101,8 @@ export default function ChatInfoSidebar({
                                         }: ChatInfoSidebarProps) {
     const [localPinned, setLocalPinned] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const [confirmLeave, setConfirmLeave] = useState(false);
+    const leaveDialog = useRef<HTMLDialogElement>(null);
     const [membersViewOpen, setMembersViewOpen] = useState(false);
     const [archiveTab, setArchiveTab] = useState<ArchiveTab | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -121,6 +123,17 @@ export default function ChatInfoSidebar({
     const initials = name.trim().slice(0, 2).toUpperCase() || "?";
     const memberLabel = members === undefined ? "Đang tải thành viên..." :
         members === null ? "Chưa có thông tin thành viên" : `${members.length} thành viên`;
+    const ownerName = members?.find(member => member.role === "admin")?.name;
+
+    useEffect(() => {
+        const dialog = leaveDialog.current;
+        if (!dialog) return;
+        if (confirmLeave && !dialog.open) dialog.showModal();
+        if (!confirmLeave && dialog.open) dialog.close();
+        return () => {
+            if (dialog.open) dialog.close();
+        };
+    }, [confirmLeave]);
 
     function toggleSection(key: SectionKey) {
         setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
@@ -445,6 +458,10 @@ export default function ChatInfoSidebar({
                                         <ChevronRight size={16} className="chat-info-row__arrow" />
                                     </button>
 
+                                    {ownerName && (
+                                        <div className="chat-info-group-owner">Trưởng nhóm: {ownerName}</div>
+                                    )}
+
                                     {onAddMember && <button
                                         type="button"
                                         className="chat-info-row"
@@ -485,7 +502,7 @@ export default function ChatInfoSidebar({
                                         type="button"
                                         className="chat-info-row chat-info-row--danger"
                                         disabled={!canLeaveRoom}
-                                        onClick={onLeaveRoom}
+                                        onClick={() => setConfirmLeave(true)}
                                     >
                                         <span className="chat-info-row__icon"><LogOut size={16} /></span>
                                         <span className="chat-info-row__text">{leavingRoom ? "Đang rời phòng..." : "Rời phòng"}</span>
@@ -766,6 +783,29 @@ export default function ChatInfoSidebar({
                     </div>
                 </div>
             )}
+
+            <dialog
+                ref={leaveDialog}
+                className="chat-info-leave-dialog"
+                aria-labelledby="chat-info-leave-title"
+                onClose={() => setConfirmLeave(false)}
+            >
+                <h3 id="chat-info-leave-title">Rời phòng?</h3>
+                <p>Bạn sẽ rời khỏi “{name}”.</p>
+                <div className="chat-info-leave-dialog__actions">
+                    <button type="button" onClick={() => setConfirmLeave(false)}>Hủy</button>
+                    <button
+                        type="button"
+                        className="chat-info-leave-dialog__confirm"
+                        onClick={() => {
+                            setConfirmLeave(false);
+                            onLeaveRoom?.();
+                        }}
+                    >
+                        Rời phòng
+                    </button>
+                </div>
+            </dialog>
 
             {previewImage && (
                 <div

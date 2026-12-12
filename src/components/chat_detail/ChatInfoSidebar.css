@@ -10,7 +10,6 @@
     color: light-dark(#111827, var(--chat-text));
 }
 
-/* Header 74px khớp chiều cao với ChatHeader */
 .chat-info-sidebar__header {
     position: relative;
     display: flex;
@@ -79,7 +78,6 @@
     background: transparent;
 }
 
-/* Profile card */
 .chat-info-profile {
     display: flex;
     flex-direction: column;
@@ -158,7 +156,6 @@
     color: light-dark(#6b7280, var(--chat-muted));
 }
 
-/* 3 nút hành động tròn */
 .chat-info-actions {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -207,7 +204,6 @@
     font-weight: 600;
 }
 
-/* Các khối phân cách bằng dải xám nhạt giống Zalo */
 .chat-info-block {
     border-top: 6px solid #f3f4f6;
     padding: 4px 0;
@@ -247,7 +243,6 @@
     padding: 0 0 8px;
 }
 
-/* Row items */
 .chat-info-row {
     width: 100%;
     display: flex;
@@ -306,6 +301,15 @@
     white-space: nowrap;
 }
 
+.chat-info-group-owner {
+    padding: 0 16px 8px 55px;
+    color: light-dark(#6b7280, var(--chat-muted));
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .chat-info-row--danger {
     color: #dc2626;
     font-weight: 600;
@@ -316,7 +320,6 @@
     color: #dc2626;
 }
 
-/* Group Members sub-view */
 .chat-info-members-top {
     padding: 12px 16px 4px;
 }
@@ -407,7 +410,6 @@
     color: light-dark(#6b7280, var(--chat-muted));
 }
 
-/* Shared small buttons */
 .chat-info-btn {
     padding: 7px 10px;
     border: 0;
@@ -444,7 +446,6 @@
     gap: 6px;
 }
 
-/* Media Grid */
 .chat-info-media-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -478,7 +479,6 @@
     transform: scale(1.05);
 }
 
-/* File & Link rows */
 .chat-info-list {
     padding: 6px 0;
 }
@@ -541,7 +541,6 @@
     flex-shrink: 0;
 }
 
-/* Empty & View All button */
 .chat-info-empty {
     display: flex;
     flex-direction: column;
@@ -574,7 +573,6 @@
     background: light-dark(#dfe3e8, var(--chat-soft));
 }
 
-/* Archive sub-view tabs */
 .chat-info-archive {
     display: flex;
     flex-direction: column;
@@ -605,7 +603,6 @@
     border-bottom-color: #536dfe;
 }
 
-/* Lightbox */
 .chat-info-lightbox {
     position: fixed;
     inset: 0;
@@ -636,6 +633,63 @@
     display: grid;
     place-items: center;
     cursor: pointer;
+}
+
+.chat-info-leave-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    margin: 0;
+    transform: translate(-50%, -50%);
+    width: min(340px, calc(100vw - 32px));
+    padding: 22px;
+    border: 1px solid light-dark(#e5e7eb, var(--chat-border));
+    border-radius: 12px;
+    background: light-dark(#ffffff, var(--chat-surface));
+    color: light-dark(#111827, var(--chat-text));
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.25);
+    box-sizing: border-box;
+}
+
+.chat-info-leave-dialog::backdrop {
+    background: rgba(17, 24, 39, 0.48);
+}
+
+.chat-info-leave-dialog h3 {
+    margin: 0 0 10px;
+    font-size: 17px;
+}
+
+.chat-info-leave-dialog p {
+    margin: 0 0 22px;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.chat-info-leave-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.chat-info-leave-dialog__actions button {
+    padding: 8px 13px;
+    border: 0;
+    border-radius: 7px;
+    background: light-dark(#f3f4f6, var(--chat-soft));
+    color: light-dark(#111827, var(--chat-text));
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.chat-info-leave-dialog__actions .chat-info-leave-dialog__confirm {
+    background: #dc2626;
+    color: #ffffff;
 }
 
 @media (max-width: 960px) {
