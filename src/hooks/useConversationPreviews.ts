@@ -1,5 +1,7 @@
 import { unified } from "unified";
 import { applySettings } from "../data/chatSettings";
+import { localHistory, onHistoryCleared } from "../data/localHistory";
+import { applyBlockEvents, blockedSince } from "../data/blockedUsers";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import type { MessageKind } from "../types/chat";
@@ -104,7 +106,7 @@ function createCache(username: string | null) {
         let start = records.length - 1;
         while (start >= 0) {
             const kind = decodeMessage(records[start].mes)?.kind;
-            if (kind !== "setting" && kind !== "edit" && kind !== "recall" && kind !== "seen") break;
+            if (kind !== "block" && kind !== "setting" && kind !== "edit" && kind !== "recall" && kind !== "seen") break;
             start--;
         }
         const window = records.slice(Math.max(0, start));
@@ -131,6 +133,15 @@ function createCache(username: string | null) {
             return () => { listeners.delete(notify); };
         },
         snapshot: () => snapshot,
+        clear(id: string) {
+            windows.delete(id);
+            pending.delete(id);
+            if (snapshot.has(id)) {
+                snapshot = new Map(snapshot);
+                snapshot.delete(id);
+                listeners.forEach(notify => notify());
+            }
+        },
         live(id: string, message: Message) {
             const kind = decodeMessage(message.mes)?.kind;
             if (kind === "setting") {
@@ -152,17 +163,19 @@ function createCache(username: string | null) {
                     const rows = item.type === 1
                         ? await messageService.getRoomChatMessages(item.name, page)
                         : await messageService.getPeopleChatMessages(item.name, page);
-                    if (!active()) return;
+                    if (!active() || pending.get(id) !== changes) return;
                     const fresh = rows.filter(row =>
                         !visited.has(row.id) && (item.type !== 0 || !username ||
                             (row.name === username && row.to === item.name) ||
                             (row.name === item.name && row.to === username))
                     );
                     if (!fresh.length) break;
+                    if (username && item.type === 0) applyBlockEvents(username, fresh);
                     if (username) applySettings(username, fresh);
                     fresh.forEach(row => visited.add(row.id));
-                    history = [...fresh.reverse(), ...history];
-                    if (previewText(history, username) !== undefined) break;
+                    const visible = localHistory(username, id, fresh);
+                    history = [...visible.reverse(), ...history];
+                    if (visible.length < fresh.length || previewText(history, username) !== undefined) break;
                 }
                 if (active()) {
                     const packets = new Set(history.map(row => JSON.stringify([row.name, row.mes])));
@@ -183,11 +196,21 @@ export function useConversationPreviews(username: string | null, connected: bool
     const previews = useSyncExternalStore(cache.subscribe, cache.snapshot);
 
     useEffect(() => {
+        if (username) return onHistoryCleared(username, cache.clear);
+    }, [cache, username]);
+
+    useEffect(() => {
         if (!connected || !username) return;
         function receive(record: Message) {
+            if (!username) return;
             if (record.type === 0 && (record.name !== username && record.to !== username ||
                 record.name === username && record.to === username)) return;
+            if (decodeMessage(record.mes)?.kind === "block") {
+                applyBlockEvents(username, [record]);
+                return;
+            }
             const name = record.type === 1 || record.name === username ? record.to : record.name;
+            if (record.type === 0 && blockedSince(username, name)) return;
             cache.live(record.type + ":" + name, record);
         }
         const stopLocal = messageEvents.startListening({

@@ -158,7 +158,7 @@
 
 .inbox-room-actions button { min-height: 38px; padding: 0 8px; color: var(--inbox-accent); }
 .inbox-room-actions button:hover { background: var(--inbox-soft); }
-.inbox-room-actions button:last-child { color: #b42318; }
+.inbox-room-actions button:last-child { color: light-dark(#b42318, #fda4af); }
 
 .inbox-dialog {
     position: fixed;
@@ -238,4 +238,137 @@
 
 .chats-sidebar .conversation-item[aria-current="true"]:hover {
     background: light-dark(#ebebed, var(--chat-soft));
+}
+
+.block-row {
+    position: relative;
+    min-width: 0;
+}
+
+.block-row:is(:hover, :focus-within) .conversation-item {
+    background: var(--inbox-soft);
+}
+
+.block-row .conversation-item__bottom {
+    padding-right: 34px;
+}
+
+.block-trigger {
+    position: absolute;
+    right: 6px;
+    bottom: 3px;
+
+    display: grid;
+    place-items: center;
+
+    width: 29px;
+    height: 29px;
+
+    border: 0;
+    border-radius: 50%;
+
+    background: var(--inbox-bg);
+    color: var(--inbox-text);
+
+    box-shadow: 0 1px 6px #10153524;
+
+    cursor: pointer;
+
+    opacity: 0;
+    pointer-events: none;
+}
+
+.block-row:is(:hover, :focus-within, :has(:popover-open)) .block-trigger {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (hover: none), (pointer: coarse) {
+    .block-trigger {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+.block-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+
+    width: min(226px, 100vw - 12px);
+    box-sizing: border-box;
+    padding: 5px;
+
+    border: 1px solid var(--inbox-line);
+    border-radius: 13px;
+
+    background: var(--inbox-bg);
+
+    box-shadow: 0 5px 20px #14204025;
+}
+
+.block-pop button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    width: 100%;
+    padding: 10px 14px;
+
+    background: light-dark(#fff2f3, #45232b);
+    color: light-dark(#b91c1c, #ffb4ba);
+
+    border: 0;
+    border-radius: 9px;
+
+    font: inherit;
+    cursor: pointer;
+}
+
+.block-pop button + button { margin-top: 4px; }
+.block-pop button:hover { background: light-dark(#ffe4e6, #5c2834); }
+
+.block-footer {
+    flex-shrink: 0;
+    display: grid;
+    justify-items: center;
+
+    gap: 12px;
+    padding: 20px 12px;
+
+    border-top: 1px solid var(--inbox-line);
+    background: var(--inbox-bg);
+}
+
+.block-footer span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    color: var(--inbox-muted);
+    overflow-wrap: anywhere;
+}
+
+.block-footer button {
+    border: 0;
+    border-radius: 14px;
+
+    padding: 12px 24px;
+
+    color: white;
+
+    background: linear-gradient(
+        110deg,
+        #536dfe,
+        #4338ca
+    );
+
+    font-weight: 600;
+    font-size: 15px;
+
+    cursor: pointer;
+}
+
+.block-footer button:hover {
+    filter: brightness(.94);
 }

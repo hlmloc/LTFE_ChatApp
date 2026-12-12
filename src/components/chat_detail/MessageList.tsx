@@ -19,6 +19,7 @@ type MessageListProps = {
     searchQuery: string;
     onSearchChange: (value: string) => void;
     onCloseSearch: () => void;
+    blocked?: boolean;
     peerName?: string;
     labelFor: (author: string) => string;
     loadingMore?: boolean;
@@ -51,6 +52,7 @@ export default function MessageList({
                                         searchQuery,
                                         onSearchChange,
                                         onCloseSearch,
+                                        blocked = false,
                                         peerName,
                                         labelFor,
                                         loadingMore = false,
@@ -278,7 +280,7 @@ export default function MessageList({
 
     useEffect(() => {
         const list = listRef.current;
-        if (!list || loading || error || !currentUsername || !peerName || peerName !== chatName) return;
+        if (blocked || !list || loading || error || !currentUsername || !peerName || peerName !== chatName) return;
 
         let lastRead = -1;
         visibleMessages.forEach((message, index) => {
@@ -291,7 +293,7 @@ export default function MessageList({
             const targetId = getEditTargetId(visibleMessages[index]);
             if (targetId) dispatch(addMessage(messageService.sendSeen(peerName, currentUsername, targetId)));
         });
-    }, [visibleMessages, currentUsername, peerName, chatName, loading, error, dispatch]);
+    }, [blocked, visibleMessages, currentUsername, peerName, chatName, loading, error, dispatch]);
 
     function navigate(direction: -1 | 1) {
         if (!results.length) return;
@@ -380,7 +382,7 @@ export default function MessageList({
                                             edited={Boolean(message.edited && !message.recalled)}
                                         />
 
-                                        {!message.recalled && (
+                                        {!blocked && !message.recalled && (
                                             <div
                                                 ref={menuOpen ? openActionsRef : undefined}
                                                 className={`message-actions${menuOpen ? " message-actions--open" : ""}`}

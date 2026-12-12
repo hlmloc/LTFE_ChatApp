@@ -4,6 +4,7 @@ import type { Conversation } from "../../types/chat";
 import { useSelector } from "react-redux";
 import type { RootState } from "../../store/Store";
 import { useSettings } from "../../data/chatSettings";
+import BlockMenu from "./BlockMenu";
 import "./ConversationItem.css";
 
 export type { Conversation } from "../../types/chat";
@@ -28,7 +29,7 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
         }
     };
 
-    return (
+    const item = (
         <button
             type="button"
             aria-current={conversation.isCurrent ? "true" : undefined}
@@ -93,5 +94,13 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
 
             {conversation.pinned && <Pin size={16} className="conversation-item__pin" />}
         </button>
+    );
+
+    if (conversation.type === "system" || !user) return item;
+    return (
+        <div className="block-row">
+            {item}
+            <BlockMenu user={user} peer={conversation.name} id={conversation.id} direct={conversation.type === "direct"} />
+        </div>
     );
 }

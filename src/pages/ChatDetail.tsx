@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { applyBlockEvents, blockedSince, blockTime, setBlocked, type BlockState } from "../data/blockedUsers";
+import { Ban, X } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 
 import MessageList from "../components/chat_detail/MessageList";
@@ -27,6 +28,7 @@ import type { RootState, AppDispatch } from "../store/Store";
 import type { UploadedImage, UploadedVoice , UploadedFile} from "../services/MediaService";
 import {
     getEditTargetId,
+    decodeMessage,
     resolveMessages,
     themes,
     type SettingPacket,
@@ -35,6 +37,7 @@ import {
 } from "../data/messageProtocol";
 import { parseStickerMessage } from "../data/stickers";
 import { getDraftKey } from "../data/messageDrafts";
+import { clearLocalHistory, localHistory, onHistoryCleared } from "../data/localHistory";
 
 import "./ChatDetail.css";
 
@@ -43,6 +46,7 @@ type ChatDetailProps = {
     name: string;
     type: "direct" | "group";
     online?: boolean;
+    blockState?: BlockState;
     onBack?: () => void;
     onAudioCall?: () => void;
     onVideoCall?: () => void;
@@ -88,10 +92,13 @@ export default function ChatDetail({
                                        name,
                                        type,
                                        online,
+                                       blockState,
                                        onBack,
                                        onAudioCall,
                                        onVideoCall,
                                    }: ChatDetailProps) {
+    const since = blockTime(blockState);
+    const blocked = Boolean(blockState?.blockedByMe || blockState?.blockedByOther);
     const dispatch = useDispatch<AppDispatch>();
 
     const username = useSelector(
@@ -448,7 +455,7 @@ export default function ChatDetail({
     }
 
     const handleLoadMoreMessages = useCallback(async () => {
-        if (loading || loadingMore || !hasMore) return;
+        if (blocked || loading || loadingMore || !hasMore) return;
 
         const nextPage = page + 1;
         const requestKey = `${type}:${name}`;
@@ -472,7 +479,7 @@ export default function ChatDetail({
             dispatch(
                 prependMessages({
                     chatName: name,
-                    messages: [...visibleMessages].reverse(),
+                    messages: localHistory(username, conversationId, [...visibleMessages]).reverse(),
                     page: nextPage,
                 })
             );
@@ -481,10 +488,21 @@ export default function ChatDetail({
                 dispatch(setMessagesLoadingMore(false));
             }
         }
-    }, [loading, loadingMore, hasMore, page, type, name, dispatch, username]);
+    }, [blocked, loading, loadingMore, hasMore, page, type, name, dispatch, username, conversationId]);
 
     useEffect(() => {
         let isActive = true;
+        const stop = username && onHistoryCleared(username, id => {
+            if (id !== conversationId) return;
+            isActive = false;
+            dispatch(clearMessages());
+            dispatch(setMessages({ chatName: name, messages: [] }));
+            setReplyTo(undefined);
+            setEditDraft(undefined);
+            setSearchOpen(false);
+            setMessageQuery("");
+            setInfoOpen(false);
+        });
 
         const loadMessages = async () => {
             dispatch(clearMessages());
@@ -496,25 +514,29 @@ export default function ChatDetail({
                     if (!isActive) return;
                 }
 
-                const messages = await messageService.getChatHistory(
+                const history = await messageService.getChatHistory(
                     name,
                     type,
                     () => isActive,
                 );
 
                 if (!isActive) return;
-                const visibleMessages = type === "direct" && username
-                    ? messages.filter(message =>
+                const conversation = type === "direct" && username
+                    ? history.filter(message =>
                         (message.name === username && message.to === name) ||
                         (message.name === name && message.to === username)
                     )
-                    : messages;
+                    : history;
+                if (username && type === "direct") applyBlockEvents(username, conversation);
+                const visibleMessages = since
+                    ? conversation.filter(row => Date.parse(row.createAt.replace(" ", "T")) <= since)
+                    : conversation;
                 if (username) applySettings(username, visibleMessages);
 
                 dispatch(
                     setMessages({
                         chatName: name,
-                        messages: visibleMessages,
+                        messages: localHistory(username, conversationId, visibleMessages),
                     })
                 );
             } catch (error) {
@@ -534,8 +556,9 @@ export default function ChatDetail({
 
         return () => {
             isActive = false;
+            if (stop) stop();
         };
-    }, [name, conversationId, type, dispatch, username]);
+    }, [since, name, conversationId, type, dispatch, username]);
 
     useEffect(() => {
         if (!username) return;
@@ -566,6 +589,8 @@ export default function ChatDetail({
 
                 if (type === "direct") {
                     if (
+                        decodeMessage(data.mes)?.kind === "block" ||
+                        blockedSince(username, name) ||
                         data.type !== 0 ||
                         data.to !== username ||
                         data.name !== name
@@ -709,8 +734,10 @@ export default function ChatDetail({
                     </form>
                 )}
             </dialog>
+            {/* Cột trái: Toàn bộ khung chat */}
             <div className="chat-detail-main">
                 <ChatHeader
+                    blocked={blocked}
                     name={displayName}
                     isGroup={type === "group"}
                     online={online}
@@ -724,6 +751,7 @@ export default function ChatDetail({
                 />
 
                 <MessageList
+                    blocked={blocked}
                     labelFor={labelFor}
                     peerName={type === "direct" ? name : undefined}
                     searchOpen={searchOpen}
@@ -731,60 +759,76 @@ export default function ChatDetail({
                     onSearchChange={setMessageQuery}
                     onCloseSearch={closeSearch}
                     loadingMore={loadingMore}
-                    hasMore={hasMore}
+                    hasMore={!blocked && hasMore}
                     onLoadMore={handleLoadMoreMessages}
                     onEdit={handleStartEditing}
                     onReply={handleReplyMessage}
                     onRecall={handleRecallMessage}
                 />
 
-                {editDraft && (
-                    <div className="edit-draft">
-                        <span id="edit-draft-label">Chỉnh sửa tin nhắn</span>
-                        <button
-                            type="button"
-                            aria-label="Hủy chỉnh sửa"
-                            title="Hủy chỉnh sửa"
-                            onClick={() => setEditDraft(undefined)}
-                        >
-                            <X size={18} aria-hidden="true" />
-                        </button>
+                {blocked ? (
+                    <div className="block-footer">
+                        <span>
+                            <Ban size={18} aria-hidden="true" />
+                            {blockState?.blockedByMe ? `Bạn đã chặn ${displayName}` : `${displayName} đã chặn bạn`}
+                        </span>
+                        {blockState?.blockedByMe && (
+                            <button type="button" onClick={() => username && setBlocked(username, name, false)}>
+                                Bỏ chặn người dùng
+                            </button>
+                        )}
                     </div>
-                )}
+                ) : (
+                    <>
+                        {editDraft && (
+                            <div className="edit-draft">
+                                <span id="edit-draft-label">Chỉnh sửa tin nhắn</span>
+                                <button
+                                    type="button"
+                                    aria-label="Hủy chỉnh sửa"
+                                    title="Hủy chỉnh sửa"
+                                    onClick={() => setEditDraft(undefined)}
+                                >
+                                    <X size={18} aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
 
-                {!editDraft && replyTo && (
-                    <div className="reply-draft">
-                        <span>Đang trả lời {labelFor(replyTo.author)} · {replyTo.text}</span>
-                        <button
-                            type="button"
-                            aria-label="Hủy trả lời"
-                            title="Hủy trả lời"
-                            onClick={() => setReplyTo(undefined)}>
-                            <X size={18} aria-hidden="true" />
-                        </button>
-                    </div>
-                )}
+                        {!editDraft && replyTo && (
+                            <div className="reply-draft">
+                                <span>Đang trả lời {labelFor(replyTo.author)} · {replyTo.text}</span>
+                                <button
+                                    type="button"
+                                    aria-label="Hủy trả lời"
+                                    title="Hủy trả lời"
+                                    onClick={() => setReplyTo(undefined)}>
+                                    <X size={18} aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
 
-                <ChatInput
-                    key={draftKey ?? conversationId}
-                    draftKey={draftKey}
-                    onSend={handleSendMessage}
-                    onSendImage={handleSendImage}
-                    onSendVoice={handleSendVoice}
-                    onSendFile={handleSendFile}
-                    edit={editDraft && {
-                        targetId: editDraft.targetId,
-                        originalText: editDraft.message.mes,
-                        text: editDraft.text,
-                        error: editDraft.error,
-                        onChange: text => setEditDraft({ ...editDraft, text, error: undefined }),
-                        onSave: handleSaveEdit,
-                        onCancel: () => setEditDraft(undefined),
-                    }}
-                />
+                        <ChatInput
+                            key={draftKey ?? conversationId}
+                            draftKey={draftKey}
+                            onSend={handleSendMessage}
+                            onSendImage={handleSendImage}
+                            onSendVoice={handleSendVoice}
+                            onSendFile={handleSendFile}
+                            edit={editDraft && {
+                                targetId: editDraft.targetId,
+                                originalText: editDraft.message.mes,
+                                text: editDraft.text,
+                                error: editDraft.error,
+                                onChange: text => setEditDraft({ ...editDraft, text, error: undefined }),
+                                onSave: handleSaveEdit,
+                                onCancel: () => setEditDraft(undefined),
+                            }}
+                        />
+                    </>
+                )}
             </div>
 
-            {infoOpen && (
+            {!blocked && infoOpen && (
                 <ChatInfoSidebar
                     name={displayName}
                     type={type}
@@ -795,6 +839,8 @@ export default function ChatDetail({
                     onClose={() => setInfoOpen(false)}
                     onOpenSearch={() => setSearchOpen(true)}
                     onOpenTheme={() => openSetting("theme")}
+                    onDeleteConversation={() => username && clearLocalHistory(username, conversationId)}
+                    onBlockMessages={type === "direct" && username ? () => setBlocked(username, name, true) : undefined}
                     onOpenNickname={type === "direct" ? () => openSetting("nickname") : undefined}
                 />
             )}
