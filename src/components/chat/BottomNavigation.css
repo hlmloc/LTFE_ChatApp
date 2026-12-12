@@ -5,15 +5,9 @@
     left: 0;
     bottom: 0;
     width: 68px;
-<<<<<<< HEAD
-    background: #47438CFF;
+    background: light-dark(#47438C, var(--chat-surface));
     border-right: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 2px 0 14px rgba(24, 21, 58, 0.18);
-=======
-    background: light-dark(#ffffff, var(--chat-surface));
-    border-right: 1px solid #efeff8;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.03);
->>>>>>> 403fa08 (feat: them che do light/dark)
 }
 
 .bottom-navigation__inner {
@@ -85,11 +79,7 @@
     border: none;
     border-radius: 13px;
     background: transparent;
-<<<<<<< HEAD
-    color: rgba(255, 255, 255, 0.75);
-=======
-    color: light-dark(#77758a, var(--chat-muted));
->>>>>>> 403fa08 (feat: them che do light/dark)
+    color: light-dark(rgba(255, 255, 255, 0.75), var(--chat-muted));
     text-decoration: none;
     font-size: 10px;
     font-weight: 500;
@@ -99,23 +89,13 @@
 }
 
 .bottom-navigation__item:hover {
-<<<<<<< HEAD
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.14);
+    color: light-dark(#ffffff, var(--chat-primary));
+    background: light-dark(rgba(255, 255, 255, 0.14), var(--chat-soft));
 }
 
 .bottom-navigation__item--active {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.22);
-=======
-    color: light-dark(#3525cd, var(--chat-primary));
-    background: light-dark(#f0eeff, var(--chat-soft));
-}
-
-.bottom-navigation__item--active {
-    color: light-dark(#3525cd, var(--chat-primary));
-    background: light-dark(#e9e7ff, var(--chat-soft));
->>>>>>> 403fa08 (feat: them che do light/dark)
+    color: light-dark(#ffffff, var(--chat-primary));
+    background: light-dark(rgba(255, 255, 255, 0.22), var(--chat-soft));
     font-weight: 700;
 }
 
