@@ -1,5 +1,4 @@
-
-import { BadgeCheck, Check, CheckCheck, FileText, Image, MapPin, Megaphone, Mic, Palette, Pin } from "lucide-react";
+import { BadgeCheck, Check, CheckCheck, FileText, Image, Megaphone, Mic, Palette, Pin } from "lucide-react";
 import type { Conversation } from "../../types/chat";
 import { useSelector } from "react-redux";
 import type { RootState } from "../../store/Store";
@@ -24,7 +23,6 @@ export default function ConversationItem({ conversation, onSelect }: Conversatio
             case "file": return <FileText size={17} />;
             case "image": return <Image size={17} />;
             case "voice": return <Mic size={17} />;
-            case "location": return <MapPin size={17} />;
             default: return null;
         }
     };

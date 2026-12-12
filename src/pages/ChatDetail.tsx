@@ -7,6 +7,7 @@ import MessageList from "../components/chat_detail/MessageList";
 import ChatInput from "../components/chat_detail/ChatInput";
 import ChatHeader from "../components/chat_detail/ChatHeader";
 import ChatInfoSidebar, {
+    type SidebarMemberItem,
     type SidebarFileItem,
     type SidebarLinkItem,
     type SidebarMediaItem,
@@ -56,6 +57,10 @@ type ChatDetailProps = {
     onBack?: () => void;
     onAudioCall?: () => void;
     onVideoCall?: () => void;
+    onCopyRoomName?: () => void;
+    onLeaveRoom?: () => void;
+    canLeaveRoom?: boolean;
+    leavingRoom?: boolean;
 };
 
 type EditDraft = {
@@ -104,6 +109,10 @@ export default function ChatDetail({
                                        onBack,
                                        onAudioCall,
                                        onVideoCall,
+                                       onCopyRoomName,
+                                       onLeaveRoom,
+                                       canLeaveRoom,
+                                       leavingRoom,
                                    }: ChatDetailProps) {
     const requestAction = useConversationAction();
     const since = blockTime(blockState);
@@ -286,6 +295,7 @@ export default function ChatDetail({
     const draftKey = getDraftKey(username, type, name);
     const [searchOpen, setSearchOpen] = useState(false);
     const [infoOpen, setInfoOpen] = useState(false);
+    const [roomMembers, setRoomMembers] = useState<SidebarMemberItem[] | null | undefined>(undefined);
     const [messageQuery, setMessageQuery] = useState("");
     const [replyTo, setReplyTo] = useState<ReplyTarget>();
     const [editDraft, setEditDraft] = useState<EditDraft>();
@@ -528,22 +538,34 @@ export default function ChatDetail({
         });
 
         const loadMessages = async () => {
+            setRoomMembers(undefined);
             dispatch(clearMessages());
             dispatch(setMessagesLoading(true));
 
             try {
+                let receivedMembers = false;
                 if (type === "group") {
-                    await roomService.joinRoom(name);
+                    const joinedMembers = await roomService.joinRoom(name);
                     if (!isActive) return;
+                    if (joinedMembers) {
+                        receivedMembers = true;
+                        setRoomMembers(joinedMembers);
+                    }
                 }
 
                 const history = await messageService.getChatHistory(
                     name,
                     type,
                     () => isActive,
+                    type === "group" ? members => {
+                        if (!isActive) return;
+                        receivedMembers = true;
+                        setRoomMembers(members);
+                    } : undefined,
                 );
 
                 if (!isActive) return;
+                if (type === "group" && !receivedMembers) setRoomMembers(null);
                 const conversation = type === "direct" && username
                     ? history.filter(message =>
                         (message.name === username && message.to === name) ||
@@ -564,6 +586,7 @@ export default function ChatDetail({
                 );
             } catch (error) {
                 if (!isActive) return;
+                if (type === "group") setRoomMembers(null);
 
                 dispatch(
                     setMessagesError(
@@ -859,6 +882,11 @@ export default function ChatDetail({
                     name={displayName}
                     type={type}
                     online={online}
+                    members={roomMembers}
+                    onCopyRoomName={type === "group" ? onCopyRoomName : undefined}
+                    onLeaveRoom={type === "group" ? onLeaveRoom : undefined}
+                    canLeaveRoom={canLeaveRoom}
+                    leavingRoom={leavingRoom}
                     mediaItems={mediaItems}
                     fileItems={fileItems}
                     linkItems={linkItems}

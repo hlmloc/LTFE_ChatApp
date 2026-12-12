@@ -82,7 +82,7 @@
 }
 
 .inbox-menu__panel--right { right: 0; left: auto; }
-.inbox-menu__panel button, .inbox-room-actions button {
+.inbox-menu__panel button {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -147,19 +147,6 @@
 .chats-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .inbox-chat-body { flex: 1; min-height: 0; }
 .inbox-placeholder { margin: auto; padding: 24px; color: var(--inbox-muted); text-align: center; }
-.inbox-room-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 3px 12px;
-    border-bottom: 1px solid var(--inbox-line);
-}
-
-.inbox-room-actions button { min-height: 38px; padding: 0 8px; color: var(--inbox-accent); }
-.inbox-room-actions button:hover { background: var(--inbox-soft); }
-.inbox-room-actions button:last-child { color: light-dark(#b42318, #fda4af); }
-
 .inbox-dialog {
     position: fixed;
     inset: 0;

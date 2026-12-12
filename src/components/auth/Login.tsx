@@ -40,7 +40,14 @@ function Login() {
             setPassword("");
             navigate("/chats", { replace: true });
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Đã xảy ra lỗi khi đăng nhập");
+            const message = err instanceof Error ? err.message : "";
+            if (/pass(word)?/i.test(message) && /wrong|incorrect|invalid|error|fail|not match/i.test(message)) {
+                setError("Mật khẩu không đúng");
+            } else if (/login error|invalid credentials|incorrect credentials/i.test(message)) {
+                setError("Tên đăng nhập hoặc mật khẩu không đúng");
+            } else {
+                setError(message || "Đã xảy ra lỗi khi đăng nhập");
+            }
         } finally {
             setIsLoading(false);
         }

@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
     Ban,
     ChevronDown,
     ChevronRight,
+    Copy,
     ExternalLink,
     FileText,
     Image as ImageIcon,
     Link2,
+    LogOut,
     WandSparkles,
     Pencil,
     Pin,
@@ -57,21 +59,24 @@ type ChatInfoSidebarProps = {
     online?: boolean;
     onClose: () => void;
     onOpenSearch: () => void;
-    // Props tùy chọn để đồng đội nối chức năng sau
     pinned?: boolean;
     onPinToggle?: (pinned: boolean) => void;
     onOpenTheme?: () => void;
     onOpenNickname?: () => void;
     onBlockMessages?: () => void;
-    members?: SidebarMemberItem[];
+    members?: SidebarMemberItem[] | null;
     onAddMember?: () => void;
+    onCopyRoomName?: () => void;
+    onLeaveRoom?: () => void;
+    canLeaveRoom?: boolean;
+    leavingRoom?: boolean;
     mediaItems?: SidebarMediaItem[];
     fileItems?: SidebarFileItem[];
     linkItems?: SidebarLinkItem[];
     onDeleteConversation?: () => void;
 };
 
-type SectionKey = "members" | "customize" | "media" | "files" | "links";
+type SectionKey = "members" | "management" | "customize" | "media" | "files" | "links";
 type ArchiveTab = "media" | "files" | "links";
 
 function isVideoMedia(item: SidebarMediaItem): boolean {
@@ -92,20 +97,27 @@ export default function ChatInfoSidebar({
                                             onOpenTheme,
                                             onOpenNickname,
                                             onBlockMessages,
-                                            members = [],
+                                            members,
                                             onAddMember,
+                                            onCopyRoomName,
+                                            onLeaveRoom,
+                                            canLeaveRoom = false,
+                                            leavingRoom = false,
                                             mediaItems = [],
                                             fileItems = [],
                                             linkItems = [],
                                             onDeleteConversation,
                                         }: ChatInfoSidebarProps) {
     const [localPinned, setLocalPinned] = useState(false);
+    const [confirmLeave, setConfirmLeave] = useState(false);
+    const leaveDialog = useRef<HTMLDialogElement>(null);
     const [membersViewOpen, setMembersViewOpen] = useState(false);
     const [archiveTab, setArchiveTab] = useState<ArchiveTab | null>(null);
     const [previewMedia, setPreviewMedia] = useState<SidebarMediaItem | null>(null);
 
     const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>({
         members: true,
+        management: true,
         customize: true,
         media: true,
         files: true,
@@ -116,6 +128,19 @@ export default function ChatInfoSidebar({
     const isMembersSubView = type === "group" && membersViewOpen;
     const hasSubView = Boolean(archiveTab) || isMembersSubView;
     const initials = name.trim().slice(0, 2).toUpperCase() || "?";
+    const memberLabel = members === undefined ? "Đang tải thành viên..." :
+        members === null ? "Chưa có thông tin thành viên" : `${members.length} thành viên`;
+    const ownerName = members?.find(member => member.role === "admin")?.name;
+
+    useEffect(() => {
+        const dialog = leaveDialog.current;
+        if (!dialog) return;
+        if (confirmLeave && !dialog.open) dialog.showModal();
+        if (!confirmLeave && dialog.open) dialog.close();
+        return () => {
+            if (dialog.open) dialog.close();
+        };
+    }, [confirmLeave]);
 
     function toggleSection(key: SectionKey) {
         setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
@@ -164,7 +189,6 @@ export default function ChatInfoSidebar({
 
     return (
         <aside className="chat-info-sidebar" aria-label="Thông tin hội thoại">
-            {/* Header 74px đồng bộ chiều cao với ChatHeader */}
             <div className="chat-info-sidebar__header">
                 {hasSubView && (
                     <button
@@ -179,7 +203,7 @@ export default function ChatInfoSidebar({
 
                 <h3 className="chat-info-sidebar__title">
                     {isMembersSubView
-                        ? `Thành viên (${members.length})`
+                        ? members ? `Thành viên (${members.length})` : "Thành viên nhóm"
                         : archiveTab
                             ? "Kho lưu trữ"
                             : type === "group"
@@ -197,8 +221,6 @@ export default function ChatInfoSidebar({
                     <X size={18} />
                 </button>
             </div>
-
-            {/* Màn hình con 1: Danh sách thành viên nhóm */}
             {isMembersSubView ? (
                 <div className="chat-info-sidebar__scroll">
                     <div className="chat-info-members-top">
@@ -212,10 +234,10 @@ export default function ChatInfoSidebar({
                         </button>
                     </div>
 
-                    {members.length === 0 ? (
+                    {!members || members.length === 0 ? (
                         <div className="chat-info-empty chat-info-empty--large">
                             <Users size={28} />
-                            <span>Chưa có danh sách thành viên</span>
+                            <span>{members ? "Chưa có thành viên" : memberLabel}</span>
                         </div>
                     ) : (
                         <div className="chat-info-list">
@@ -247,7 +269,6 @@ export default function ChatInfoSidebar({
                     )}
                 </div>
             ) : archiveTab ? (
-                /* Màn hình con 2: Kho lưu trữ */
                 <div className="chat-info-archive">
                     <div className="chat-info-archive__tabs" role="tablist">
                         <button
@@ -358,9 +379,7 @@ export default function ChatInfoSidebar({
                     </div>
                 </div>
             ) : (
-                /* Màn hình chính của Sidebar */
                 <div className="chat-info-sidebar__scroll">
-                    {/* Khối thông tin đại diện + 3 nút hành động */}
                     <div className="chat-info-profile">
                         <div className={`chat-info-profile__avatar${type === "group" ? " is-group" : ""}`}>
                             <span>{initials}</span>
@@ -386,7 +405,7 @@ export default function ChatInfoSidebar({
 
                         {type === "group" ? (
                             <span className="chat-info-profile__sub">
-                                {members.length} thành viên
+                                {memberLabel}
                             </span>
                         ) : (
                             online !== undefined && (
@@ -432,8 +451,6 @@ export default function ChatInfoSidebar({
                             </button>
                         </div>
                     </div>
-
-                    {/* Khối Thành viên nhóm (chỉ hiện với group chat) */}
                     {type === "group" && (
                         <div className="chat-info-block">
                             <button
@@ -461,13 +478,17 @@ export default function ChatInfoSidebar({
                                                 <Users size={16} />
                                             </span>
                                             <span className="chat-info-row__text">
-                                                {members.length} thành viên
+                                                {memberLabel}
                                             </span>
                                         </span>
                                         <ChevronRight size={16} className="chat-info-row__arrow" />
                                     </button>
 
-                                    <button
+                                    {ownerName && (
+                                        <div className="chat-info-group-owner">Trưởng nhóm: {ownerName}</div>
+                                    )}
+
+                                    {onAddMember && <button
                                         type="button"
                                         className="chat-info-row"
                                         onClick={onAddMember}
@@ -476,13 +497,46 @@ export default function ChatInfoSidebar({
                                             <UserPlus size={16} />
                                         </span>
                                         <span className="chat-info-row__text">Thêm thành viên</span>
-                                    </button>
+                                    </button>}
                                 </div>
                             )}
                         </div>
                     )}
 
-                    {/* Khối 1: Tùy chỉnh đoạn chat (UI tĩnh 2 mục) */}
+                    {type === "group" && (
+                        <div className="chat-info-block">
+                            <button
+                                type="button"
+                                className="chat-info-block__header"
+                                aria-expanded={openSections.management}
+                                onClick={() => toggleSection("management")}
+                            >
+                                <span>Quản lý nhóm</span>
+                                <ChevronDown
+                                    size={17}
+                                    className={`chat-info-chevron${openSections.management ? " is-open" : ""}`}
+                                />
+                            </button>
+
+                            {openSections.management && (
+                                <div className="chat-info-block__body">
+                                    <button type="button" className="chat-info-row" onClick={onCopyRoomName}>
+                                        <span className="chat-info-row__icon"><Copy size={16} /></span>
+                                        <span className="chat-info-row__text">Sao chép tên phòng</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="chat-info-row chat-info-row--danger"
+                                        disabled={!canLeaveRoom}
+                                        onClick={() => setConfirmLeave(true)}
+                                    >
+                                        <span className="chat-info-row__icon"><LogOut size={16} /></span>
+                                        <span className="chat-info-row__text">{leavingRoom ? "Đang rời phòng..." : "Rời phòng"}</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -525,8 +579,6 @@ export default function ChatInfoSidebar({
                             </div>
                         )}
                     </div>
-
-                    {/* Khối 2: Ảnh/Video */}
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -564,8 +616,6 @@ export default function ChatInfoSidebar({
                             </div>
                         )}
                     </div>
-
-                    {/* Khối 3: File */}
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -621,8 +671,6 @@ export default function ChatInfoSidebar({
                             </div>
                         )}
                     </div>
-
-                    {/* Khối 4: Link */}
                     <div className="chat-info-block">
                         <button
                             type="button"
@@ -680,7 +728,6 @@ export default function ChatInfoSidebar({
                         )}
                     </div>
 
-                    {/* Các nút thao tác độc lập ở cuối (không nằm trong khối gập) */}
                     {(onBlockMessages || onDeleteConversation) && (
                         <div className="chat-info-block">
                             <div className="chat-info-block__body">
@@ -714,8 +761,29 @@ export default function ChatInfoSidebar({
                     )}
                 </div>
             )}
+            <dialog
+                ref={leaveDialog}
+                className="chat-info-leave-dialog"
+                aria-labelledby="chat-info-leave-title"
+                onClose={() => setConfirmLeave(false)}
+            >
+                <h3 id="chat-info-leave-title">Rời phòng?</h3>
+                <p>Bạn sẽ rời khỏi “{name}”.</p>
+                <div className="chat-info-leave-dialog__actions">
+                    <button type="button" onClick={() => setConfirmLeave(false)}>Hủy</button>
+                    <button
+                        type="button"
+                        className="chat-info-leave-dialog__confirm"
+                        onClick={() => {
+                            setConfirmLeave(false);
+                            onLeaveRoom?.();
+                        }}
+                    >
+                        Rời phòng
+                    </button>
+                </div>
+            </dialog>
 
-            {/* Modal xem trước Ảnh / Video */}
             {previewMedia && (
                 <div
                     className="chat-info-lightbox"
