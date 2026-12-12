@@ -4,7 +4,7 @@ import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
 import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment,  type FileAttachment,} from "../data/messageProtocol";
 
-function createMessageId(): string {
+export function createMessageId(): string {
     return Array.from(
         crypto.getRandomValues(new Uint8Array(16)),
         byte => byte.toString(16).padStart(2, "0"),
@@ -412,6 +412,20 @@ class MessageService {
             eventId: createMessageId(),
             targetId,
         });
+    }
+
+    sendSetting(
+        to: string,
+        type: "direct" | "group",
+        user: string,
+        packet: import("../data/messageProtocol").SettingPacket
+    ): Message {
+        return this.sendAction(
+            to,
+            type === "direct" ? "people" : "room",
+            user,
+            packet
+        );
     }
 
     private sendAction(

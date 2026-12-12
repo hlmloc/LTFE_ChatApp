@@ -10,7 +10,8 @@ import ChatInfoSidebar, {
     type SidebarLinkItem,
     type SidebarMediaItem,
 } from "../components/chat_detail/ChatInfoSidebar";
-import { messageService } from "../services/MessageService";
+import { createMessageId, messageService } from "../services/MessageService";
+import { applySettings, useSettings } from "../data/chatSettings";
 import { roomService } from "../services/RoomService";
 import {
     setMessages,
@@ -27,6 +28,8 @@ import type { UploadedImage, UploadedVoice , UploadedFile} from "../services/Med
 import {
     getEditTargetId,
     resolveMessages,
+    themes,
+    type SettingPacket,
     type DisplayMessage,
     type ReplyTarget,
 } from "../data/messageProtocol";
@@ -100,6 +103,84 @@ export default function ChatDetail({
         page,
         hasMore,
     } = useSelector((state: RootState) => state.messages);
+
+    const settings = useSettings(username, conversationId);
+    const dialog = useRef<HTMLDialogElement>(null);
+    const [mode, setMode] = useState<SettingPacket["field"] | null>(null);
+    const [self, setSelf] = useState(false);
+    const [warning, setWarning] = useState("");
+    const nickname = self ? settings.self : settings.peer;
+    const displayName = settings.peer?.value || name;
+
+    const labelFor = (author: string) => {
+        if (type !== "direct") {
+            return author;
+        }
+        if (author === username) {
+            return settings.self?.value || author;
+        }
+        return author === name
+            ? displayName
+            : author;
+    };
+
+    useEffect(() => {
+        if (mode) {
+            dialog.current?.showModal();
+        }
+    }, [mode]);
+
+    function openSetting(next: SettingPacket["field"]) {
+        setSelf(false);
+        setWarning("");
+        setMode(next);
+    }
+
+    function saveSetting(form: HTMLFormElement) {
+        if (!username || !mode || loading) {
+            return;
+        }
+        const old = mode === "theme" ? settings.theme : nickname;
+        const value = String(new FormData(form).get("value") ?? "").trim();
+        const meta = {
+            kind: "setting" as const,
+            eventId: createMessageId(),
+
+            version: Math.max(Date.now(), (old?.version ?? 0) + 1),
+        };
+        let packet: SettingPacket;
+        if (mode === "theme") {
+            if (!Object.hasOwn(themes, value)) {
+                return;
+            }
+
+            packet = {
+                ...meta,
+                field: "theme",
+                value: value as keyof typeof themes
+            };
+        } else {
+            if (type !== "direct" || value.length > 40) {
+                return;
+            }
+
+            packet = {
+                ...meta,
+                field: "nickname",
+                target: self ? username : name,
+                value
+            };
+        }
+        try {
+            const row = messageService.sendSetting(name, type, username, packet);
+            applySettings(username, [row]);
+            dialog.current?.close();
+        } catch {
+            setWarning(
+                "Chưa gửi được thay đổi. Hãy kiểm tra kết nối và thử lại."
+            );
+        }
+    }
 
     const { mediaItems, fileItems, linkItems } = useMemo(() => {
         const media: SidebarMediaItem[] = [];
@@ -378,6 +459,7 @@ export default function ChatDetail({
                     : await messageService.getRoomChatMessages(name, nextPage);
 
             if (activeChatRef.current !== requestKey) return;
+            if (username) applySettings(username, olderMessages);
 
             dispatch(
                 prependMessages({
@@ -391,7 +473,7 @@ export default function ChatDetail({
                 dispatch(setMessagesLoadingMore(false));
             }
         }
-    }, [loading, loadingMore, hasMore, page, type, name, dispatch]);
+    }, [loading, loadingMore, hasMore, page, type, name, dispatch, username]);
 
     useEffect(() => {
         let isActive = true;
@@ -413,6 +495,7 @@ export default function ChatDetail({
                 );
 
                 if (!isActive) return;
+                if (username) applySettings(username, messages);
 
                 dispatch(
                     setMessages({
@@ -438,7 +521,7 @@ export default function ChatDetail({
         return () => {
             isActive = false;
         };
-    }, [name, conversationId, type, dispatch]);
+    }, [name, conversationId, type, dispatch, username]);
 
     useEffect(() => {
         if (!username) return;
@@ -509,11 +592,113 @@ export default function ChatDetail({
         <div
             className={`chat-detail-container${infoOpen ? " chat-detail-container--split" : ""}`}
             data-conversation-id={conversationId}
+            data-chat-theme={settings.theme?.value ?? "default"}
         >
+            <dialog
+                ref={dialog}
+                className="inbox-dialog chat-settings"
+                aria-labelledby="setting-title"
+                onClose={() => setMode(null)}
+            >
+                {mode && (
+                    <form
+                        onSubmit={e => {
+                            e.preventDefault();
+                            saveSetting(e.currentTarget);
+                        }}
+                    >
+                        <div className="inbox-dialog__heading">
+                            <h2 id="setting-title">
+                                {mode === "theme"
+                                    ? "Đổi chủ đề"
+                                    : "Đổi biệt danh"}
+                            </h2>
+
+                            <button
+                                type="button"
+                                className="inbox-icon"
+                                aria-label="Đóng"
+                                onClick={() => dialog.current?.close()}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {mode === "theme" ? (
+                            <select
+                                aria-label="Chủ đề"
+                                name="value"
+                                defaultValue={
+                                    settings.theme?.value ?? "default"
+                                }
+                            >
+                                {Object.entries(themes).map(
+                                    ([key, title]) => (
+                                        <option key={key} value={key}>
+                                            {title}
+                                        </option>
+                                    )
+                                )}
+                            </select>
+                        ) : (
+                            <>
+                                <select
+                                    aria-label="Thành viên"
+                                    value={self ? "self" : "peer"}
+                                    onChange={e =>
+                                        setSelf(e.target.value === "self")
+                                    }
+                                >
+                                    <option value="peer">
+                                        {name}
+                                    </option>
+
+                                    <option value="self">
+                                        Bạn ({username})
+                                    </option>
+                                </select>
+
+                                <input
+                                    key={String(self)}
+                                    aria-label="Biệt danh"
+                                    name="value"
+                                    maxLength={40}
+                                    placeholder="Để trống để xóa biệt danh"
+                                    defaultValue={nickname?.value ?? ""}
+                                />
+                            </>
+                        )}
+
+                        <p className="inbox-hint">
+                            {type === "direct"
+                                ? "Cả hai bạn"
+                                : "Các thành viên nhóm"}
+                            {" "}sẽ thấy thay đổi này.
+                        </p>
+
+                        {warning && (
+                            <p
+                                role="alert"
+                                className="inbox-form-error"
+                            >
+                                {warning}
+                            </p>
+                        )}
+
+                        <button
+                            type="submit"
+                            className="inbox-submit"
+                            disabled={loading || !username}
+                        >
+                            Lưu
+                        </button>
+                    </form>
+                )}
+            </dialog>
             {/* Cột trái: Toàn bộ khung chat */}
             <div className="chat-detail-main">
                 <ChatHeader
-                    name={name}
+                    name={displayName}
                     isGroup={type === "group"}
                     online={online}
                     onBack={onBack}
@@ -525,6 +710,7 @@ export default function ChatDetail({
                 />
 
                 <MessageList
+                    labelFor={labelFor}
                     peerName={type === "direct" ? name : undefined}
                     searchOpen={searchOpen}
                     searchQuery={messageQuery}
@@ -554,7 +740,7 @@ export default function ChatDetail({
 
                 {!editDraft && replyTo && (
                     <div className="reply-draft">
-                        <span>Đang trả lời {replyTo.author} · {replyTo.text}</span>
+                        <span>Đang trả lời {labelFor(replyTo.author)} · {replyTo.text}</span>
                         <button
                             type="button"
                             aria-label="Hủy trả lời"
@@ -586,7 +772,7 @@ export default function ChatDetail({
 
             {infoOpen && (
                 <ChatInfoSidebar
-                    name={name}
+                    name={displayName}
                     type={type}
                     online={online}
                     mediaItems={mediaItems}
@@ -594,6 +780,8 @@ export default function ChatDetail({
                     linkItems={linkItems}
                     onClose={() => setInfoOpen(false)}
                     onOpenSearch={() => setSearchOpen(true)}
+                    onOpenTheme={() => openSetting("theme")}
+                    onOpenNickname={type === "direct" ? () => openSetting("nickname") : undefined}
                 />
             )}
         </div>

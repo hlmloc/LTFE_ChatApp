@@ -7,7 +7,7 @@ import {
     FileText,
     Image as ImageIcon,
     Link2,
-    Palette,
+    WandSparkles,
     Pencil,
     Pin,
     Search,
@@ -340,15 +340,17 @@ export default function ChatInfoSidebar({
 
                         <div className="chat-info-profile__name-row">
                             <span className="chat-info-profile__name">{name}</span>
-                            <button
-                                type="button"
-                                className="chat-info-profile__edit"
-                                title={type === "group" ? "Đổi tên nhóm" : "Đổi biệt danh"}
-                                aria-label={type === "group" ? "Đổi tên nhóm" : "Đổi biệt danh"}
-                                onClick={onOpenNickname}
-                            >
-                                <Pencil size={13} />
-                            </button>
+                            {onOpenNickname && (
+                                <button
+                                    type="button"
+                                    className="chat-info-profile__edit"
+                                    title="Đổi biệt danh"
+                                    aria-label="Đổi biệt danh"
+                                    onClick={onOpenNickname}
+                                >
+                                    <Pencil size={13} />
+                                </button>
+                            )}
                         </div>
 
                         {type === "group" ? (
@@ -382,7 +384,7 @@ export default function ChatInfoSidebar({
                                 onClick={onOpenTheme}
                             >
                                 <span className="chat-info-action__circle">
-                                    <Palette size={18} />
+                                    <WandSparkles size={18} />
                                 </span>
                                 <span>Đổi chủ đề</span>
                             </button>
@@ -472,21 +474,23 @@ export default function ChatInfoSidebar({
                                     onClick={onOpenTheme}
                                 >
                                     <span className="chat-info-row__icon chat-info-row__icon--accent">
-                                        <Palette size={16} />
+                                        <WandSparkles size={16} />
                                     </span>
                                     <span className="chat-info-row__text">Đổi chủ đề</span>
                                 </button>
 
-                                <button
-                                    type="button"
-                                    className="chat-info-row"
-                                    onClick={onOpenNickname}
-                                >
-                                    <span className="chat-info-row__icon chat-info-row__icon--accent">
-                                        <UserPen size={16} />
-                                    </span>
-                                    <span className="chat-info-row__text">Đổi biệt danh</span>
-                                </button>
+                                {onOpenNickname && (
+                                    <button
+                                        type="button"
+                                        className="chat-info-row"
+                                        onClick={onOpenNickname}
+                                    >
+                                        <span className="chat-info-row__icon chat-info-row__icon--accent">
+                                            <UserPen size={16} />
+                                        </span>
+                                        <span className="chat-info-row__text">Đổi biệt danh</span>
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>

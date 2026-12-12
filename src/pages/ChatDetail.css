@@ -70,3 +70,32 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+[data-chat-theme="love"] {
+    --thread-accent: #be185d;
+    --thread-bg: light-dark(#fff1f5, #291520);
+}
+
+[data-chat-theme="ocean"] {
+    --thread-accent: #0369a1;
+    --thread-bg: light-dark(#eff9ff, #102431);
+}
+
+[data-chat-theme="forest"] {
+    --thread-accent: #047857;
+    --thread-bg: light-dark(#ecfdf5, #112821);
+}
+
+.chat-settings select {
+    display: block;
+    width: 100%;
+
+    padding: 10px;
+    margin: 10px 0;
+
+    background: var(--inbox-soft);
+    color: inherit;
+
+    border: 1px solid var(--inbox-line);
+    border-radius: 9px;
+}

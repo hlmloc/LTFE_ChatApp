@@ -110,7 +110,7 @@
 }
 
 .bubble.mine {
-    background: #536dfe;
+    background: var(--thread-accent, #536dfe);
     color: #ffffff;
 }
 

@@ -20,6 +20,7 @@ type MessageListProps = {
     onSearchChange: (value: string) => void;
     onCloseSearch: () => void;
     peerName?: string;
+    labelFor: (author: string) => string;
     loadingMore?: boolean;
     hasMore?: boolean;
     onLoadMore?: () => void;
@@ -51,6 +52,7 @@ export default function MessageList({
                                         onSearchChange,
                                         onCloseSearch,
                                         peerName,
+                                        labelFor,
                                         loadingMore = false,
                                         hasMore = false,
                                         onLoadMore,
@@ -73,7 +75,8 @@ export default function MessageList({
         ).slice(-1)[0]
         : undefined;
 
-    const readerInitials = peerName?.trim().slice(0, 2).toUpperCase();
+    const readerName = peerName ? labelFor(peerName) : undefined;
+    const readerInitials = readerName?.trim().slice(0, 2).toUpperCase();
     const query = searchOpen ? searchQuery.trim() : "";
     const items = useMemo(() => visibleMessages.map((message, index) => ({
         message,
@@ -358,7 +361,7 @@ export default function MessageList({
                                 >
                                     {message.replyTo && (
                                         <div className="message-reply">
-                                            {message.replyTo.author} · {message.replyTo.text}
+                                            {labelFor(message.replyTo.author)} · {message.replyTo.text}
                                         </div>
                                     )}
 
@@ -366,7 +369,7 @@ export default function MessageList({
                                         <MessageBubble
                                             text={message.mes}
                                             isMine={isMine}
-                                            senderName={message.name}
+                                            senderName={labelFor(message.name)}
                                             createdAt={message.createAt}
                                             isGroup={isGroup}
                                             isFirstInGroup={isFirstInGroup}
@@ -454,8 +457,8 @@ export default function MessageList({
                                         <span
                                             className="message-item__seen"
                                             role="img"
-                                            aria-label={`${peerName} đã xem`}
-                                            title={`${peerName} đã xem`}>
+                                            aria-label={`${readerName} đã xem`}
+                                            title={`${readerName} đã xem`}>
                                             {readerInitials}
                                         </span>
                                     )}
