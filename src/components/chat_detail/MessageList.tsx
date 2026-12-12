@@ -341,11 +341,11 @@ export default function MessageList({
                             const canManageMessage =
                                 isMine && !message.recalled && Boolean(getEditTargetId(message));
                             const canEdit = isMine &&
-                                !message.attachment &&
+                                !message.attachment && !message.call &&
                                 !message.recalled &&
                                 Boolean(getEditTargetId(message)) &&
                                 !parseStickerMessage(message.mes);
-                            const canCopy = !message.recalled && !message.attachment && !parseStickerMessage(message.mes);
+                            const canCopy = !message.recalled && !message.attachment && !message.call && !parseStickerMessage(message.mes);
                             const sentAt = formatMessageTime(message.createAt);
                             const side = isMine ? "mine" : "other";
                             const matched = resultKeys.has(key);
@@ -375,6 +375,7 @@ export default function MessageList({
                                             isFirstInGroup={isFirstInGroup}
                                             isLastInGroup={isLastInGroup}
                                             attachment={message.attachment}
+                                            call={message.call}
                                             recalled={message.recalled}
                                             edited={Boolean(message.edited && !message.recalled)}
                                         />

@@ -29,6 +29,21 @@ export type FileAttachment = {
     mimeType: string;
     size: number;
 };
+export type CallRecord = {
+    callKind: "audio" | "video";
+    outcome: "completed" | "missed" | "declined" | "cancelled";
+    duration: number;
+};
+
+export function callRecordText(record: CallRecord): string {
+    const label = record.callKind === "audio" ? "Cuộc gọi thoại" : "Cuộc gọi video";
+    if (record.outcome === "missed") return `${label} nhỡ`;
+    if (record.outcome === "declined") return `${label} bị từ chối`;
+    if (record.outcome === "cancelled") return `${label} đã hủy`;
+    const seconds = Math.max(0, Math.floor(record.duration));
+    const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    return `${label} · ${time}`;
+}
 export const themes = {
     default: "Mặc định",
     ocean: "Đại dương",
@@ -54,6 +69,7 @@ export type SettingPacket = {
 
 type Packet =
     | SettingPacket
+    | ({ kind: "call"; messageId: string } & CallRecord)
     | {
     kind: "message";
     messageId: string;
@@ -78,6 +94,7 @@ export type DisplayMessage = Message & {
     recalled?: boolean;
     replyTo?: ReplyTarget;
     attachment?: ImageAttachment | VoiceAttachment | FileAttachment;
+    call?: CallRecord;
 };
 
 export function getEditTargetId(message: DisplayMessage): string | undefined {
@@ -138,7 +155,6 @@ export function decodeMessage(mes: string): Packet | null {
             return { kind: "seen", targetId: packet.targetId };
         }
 
-        // Tin nhắn gỡ
         if (
             packet?.kind === "recall" &&
             typeof packet.eventId === "string" && packet.eventId &&
@@ -148,7 +164,20 @@ export function decodeMessage(mes: string): Packet | null {
         }
 
 
-        // Tin nhắn hình ảnh và tin nhắn thoại
+        if (packet?.kind === "call") {
+            if (typeof packet.messageId !== "string" || !packet.messageId || packet.messageId.length > 80 ||
+                (packet.callKind !== "audio" && packet.callKind !== "video") ||
+                !["completed", "missed", "declined", "cancelled"].includes(packet.outcome) ||
+                !Number.isSafeInteger(packet.duration) || packet.duration < 0 || packet.duration > 86400) return null;
+            return {
+                kind: "call",
+                messageId: packet.messageId,
+                callKind: packet.callKind,
+                outcome: packet.outcome,
+                duration: packet.duration,
+            };
+        }
+
         if (packet?.kind === "attachment") {
             const attachment = packet.attachment;
 
@@ -215,7 +244,6 @@ export function decodeMessage(mes: string): Packet | null {
         }
 
 
-        // Tin nhắn chữ và chỉnh sửa
         if (typeof packet?.text !== "string") return null;
 
         if (
@@ -300,6 +328,17 @@ export function resolveMessages(records: Message[]): DisplayMessage[] {
                 attachment: packet.attachment,
                 replyTo: packet.replyTo,
             });
+        } else if (packet.kind === "call") {
+            messages.push({
+                ...record,
+                messageId: packet.messageId,
+                mes: callRecordText(packet),
+                call: {
+                    callKind: packet.callKind,
+                    outcome: packet.outcome,
+                    duration: packet.duration,
+                },
+            });
         } else {
             messages.push({
                 ...record,
@@ -319,7 +358,7 @@ export function resolveMessages(records: Message[]): DisplayMessage[] {
         }
         const key = JSON.stringify([message.name, targetId]);
         if (recalls.has(key)) {
-            return { ...message, mes: recalledText, recalled: true, replyTo: undefined, attachment: undefined, };
+            return { ...message, mes: recalledText, recalled: true, replyTo: undefined, attachment: undefined, call: undefined };
         }
 
         const reply = message.replyTo;

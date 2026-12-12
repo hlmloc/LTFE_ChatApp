@@ -1,8 +1,7 @@
-
 import { webSocketService } from "./WebSocketService";
 import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
-import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment,  type FileAttachment,} from "../data/messageProtocol";
+import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord } from "../data/messageProtocol";
 
 export function createMessageId(): string {
     return Array.from(
@@ -255,6 +254,20 @@ class MessageService {
         replyTo?: ReplyTarget,
     ): Promise<Message> {
         return this.sendMessage(to, mes, myUsername, "people", replyTo);
+    }
+
+    async sendCallRecord(to: string, username: string, record: CallRecord): Promise<Message> {
+        const mes = encodeMessage({ kind: "call", messageId: createMessageId(), ...record });
+        await webSocketService.waitUntilConnected();
+        webSocketService.send("SEND_CHAT", { type: "people", to, mes });
+        return {
+            id: -Date.now(),
+            name: username,
+            to,
+            mes,
+            createAt: new Date().toISOString(),
+            type: 0,
+        };
     }
 
     sendRoomMessage(

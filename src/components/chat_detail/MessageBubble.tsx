@@ -1,7 +1,7 @@
 import { type MouseEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
-import { Pause, Play, FileText, Download } from "lucide-react";
+import { Pause, Play, FileText, Download, Phone, Video } from "lucide-react";
 import { parseStickerMessage } from "../../data/stickers";
-import type { ImageAttachment, VoiceAttachment , FileAttachment,} from "../../data/messageProtocol";
+import type { ImageAttachment, VoiceAttachment, FileAttachment, CallRecord } from "../../data/messageProtocol";
 import MarkdownMessage from "./MarkdownMessage";
 import "./MessageBubble.css";
 
@@ -15,6 +15,7 @@ interface MessageBubbleProps {
     isLastInGroup: boolean;
     avatar?: string;
     attachment?: ImageAttachment | VoiceAttachment | FileAttachment;
+    call?: CallRecord;
     recalled?: boolean;
     edited?: boolean;
 }
@@ -203,6 +204,7 @@ export default function MessageBubble({
                                           isLastInGroup,
                                           avatar,
                                           attachment,
+                                          call,
                                           recalled,
                                           edited,
                                       }: MessageBubbleProps) {
@@ -246,6 +248,16 @@ export default function MessageBubble({
                 {recalled ? (
                     <div className={`bubble ${isMine ? "mine" : "other"} bubble--recalled`}>
                         <MarkdownMessage text={text} />
+                        {isLastInGroup && time && (
+                            <span className={`message-time ${isMine ? "mine" : "other"}`}>{time}</span>
+                        )}
+                    </div>
+                ) : call ? (
+                    <div className={`bubble ${isMine ? "mine" : "other"} bubble--call`}>
+                        <span className="bubble--call__content">
+                            {call.callKind === "audio" ? <Phone size={18} aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
+                            <span>{text}</span>
+                        </span>
                         {isLastInGroup && time && (
                             <span className={`message-time ${isMine ? "mine" : "other"}`}>{time}</span>
                         )}
