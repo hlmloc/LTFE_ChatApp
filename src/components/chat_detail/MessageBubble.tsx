@@ -1,7 +1,13 @@
 import { type MouseEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { Pause, Play, FileText, Download, Phone, Video } from "lucide-react";
 import { parseStickerMessage } from "../../data/stickers";
-import type { ImageAttachment, VoiceAttachment, FileAttachment, CallRecord } from "../../data/messageProtocol";
+import type {
+    ImageAttachment,
+    VoiceAttachment,
+    FileAttachment,
+    VideoAttachment,
+    CallRecord,
+} from "../../data/messageProtocol";
 import MarkdownMessage from "./MarkdownMessage";
 import "./MessageBubble.css";
 
@@ -14,7 +20,7 @@ interface MessageBubbleProps {
     isFirstInGroup: boolean;
     isLastInGroup: boolean;
     avatar?: string;
-    attachment?: ImageAttachment | VoiceAttachment | FileAttachment;
+    attachment?: ImageAttachment | VoiceAttachment | FileAttachment | VideoAttachment;
     call?: CallRecord;
     recalled?: boolean;
     edited?: boolean;
@@ -44,6 +50,7 @@ function formatVoiceDuration(seconds: number): string {
     const secs = String(total % 60).padStart(2, "0");
     return `${mins}:${secs}`;
 }
+
 function formatFileSize(size: number): string {
     if (!Number.isFinite(size) || size < 0) return "";
 
@@ -57,6 +64,7 @@ function formatFileSize(size: number): string {
 
     return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
+
 function VoiceMessagePlayer({
                                 url,
                                 isMine,
@@ -282,6 +290,20 @@ export default function MessageBubble({
                             <span className={`message-media-time ${isMine ? "mine" : "other"}`}>{time}</span>
                         )}
                     </div>
+                ) : attachment?.kind === "video" ? (
+                    <div className="message-media-group">
+                        <video
+                            className="message-video"
+                            src={attachment.url}
+                            controls
+                            preload="metadata"
+                            playsInline
+                            aria-label={attachment.name}
+                        />
+                        {isLastInGroup && time && (
+                            <span className={`message-media-time ${isMine ? "mine" : "other"}`}>{time}</span>
+                        )}
+                    </div>
                 ) : attachment?.kind === "voice" ? (
                     <VoiceMessagePlayer
                         url={attachment.url}
@@ -296,16 +318,16 @@ export default function MessageBubble({
                             </div>
 
                             <div className="message-file__details">
-                <span
-                    className="message-file__name"
-                    title={attachment.name}
-                >
-                    {attachment.name}
-                </span>
+                                <span
+                                    className="message-file__name"
+                                    title={attachment.name}
+                                >
+                                    {attachment.name}
+                                </span>
 
                                 <span className="message-file__size">
-                    {formatFileSize(attachment.size)}
-                </span>
+                                    {formatFileSize(attachment.size)}
+                                </span>
                             </div>
 
                             <a
@@ -322,8 +344,8 @@ export default function MessageBubble({
 
                         {isLastInGroup && time && (
                             <span className={`message-media-time ${isMine ? "mine" : "other"}`}>
-                {time}
-            </span>
+                                {time}
+                            </span>
                         )}
                     </div>
                 ) : sticker ? (

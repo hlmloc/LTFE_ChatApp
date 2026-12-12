@@ -64,6 +64,9 @@ function previewText(
     } else if (last.attachment?.kind === "image") {
         kind = "image";
         text = "Hình ảnh";
+    } else if (last.attachment?.kind === "video") {
+        kind = "video";
+        text = "Video";
     } else if (last.attachment?.kind === "file") {
         kind = "file";
         text = last.attachment.name
@@ -136,7 +139,6 @@ function createCache(username: string | null) {
         clear(id: string) {
             windows.delete(id);
             pending.delete(id);
-            // Empty chats also need a new snapshot when removed from the inbox.
             snapshot = new Map(snapshot);
             snapshot.delete(id);
             listeners.forEach(notify => notify());

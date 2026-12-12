@@ -1,6 +1,6 @@
 
 export type ChatFilter = "all" | "direct" | "group";
-export type MessageKind = "text" | "file" | "image" | "voice" | "location";
+export type MessageKind = "text" | "image" | "video" | "voice" | "file";
 export type AvatarTone = "blue" | "pink" | "mint" | "violet";
 
 export type Conversation = {
