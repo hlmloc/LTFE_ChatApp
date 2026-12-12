@@ -3,6 +3,8 @@ import { Copy, LogIn, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from 
 import { useDispatch, useSelector } from "react-redux";
 import { useBlockedUsers } from "../data/blockedUsers";
 
+import FriendsPanel from "../components/chat/FriendsPanel";
+import { useFriends } from "../hooks/useFriends";
 import BottomNavigation from "../components/chat/BottomNavigation";
 import ChatSearchBar from "../components/chat/ChatSearchBar";
 import ConversationFilters from "../components/chat/ConversationFilters";
@@ -101,9 +103,15 @@ export default function ChatsPage() {
     const [roomChanges, setRoomChanges] = useState(new Map<string, boolean>());
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<ChatFilter>("all");
-    const [selected, setSelected] = useState<SelectedChat | null>(null);
+    const [selection, setSelected] = useState<SelectedChat | null>(null);
+    const [friendsOpen, setFriendsOpen] = useState(false);
+    const friends = useFriends(username, connected, list.items);
     const blockedUsers = useBlockedUsers(username);
-    const blockState = selected?.type === "direct" ? blockedUsers.get(selected.name) : undefined;
+    const relationships = new Map([...friends.entries].filter(([peer]) => !blockedUsers.has(peer)));
+    const invitations = [...relationships.values()].filter(entry => entry.status === "received").length;
+    const blockState = selection?.type === "direct" ? blockedUsers.get(selection.name) : undefined;
+    const selected = selection?.type === "direct" && !blockState && relationships.get(selection.name)?.status !== "friends"
+        ? null : selection;
     const unreadCounts = useUnreadCounts(username, connected, selected?.id ?? null);
     const [notice, setNotice] = useState("");
     const videoCall = useVideoCall(username, (peer, record) => {
@@ -178,6 +186,17 @@ export default function ChatsPage() {
         chats.set(id, { name, type, actionTime: "" });
     }
 
+    for (const [peer, entry] of relationships) {
+        if (entry.status === "friends" && !chats.has("0:" + peer)) {
+            chats.set("0:" + peer, { name: peer, type: 0, actionTime: "" });
+        }
+    }
+    for (const [id, chat] of chats) {
+        if (chat.type === 0 && !blockedUsers.has(chat.name) && relationships.get(chat.name)?.status !== "friends") {
+            chats.delete(id);
+        }
+    }
+
     const peers = Array.from(chats.values())
         .filter(item => item.type === 0 && !blockedUsers.has(item.name))
         .map(item => item.name)
@@ -236,6 +255,10 @@ export default function ChatsPage() {
         setSubmitting(true);
         try {
             if (action === "direct") {
+                if (relationships.get(value)?.status !== "friends") {
+                    setFormError("Hãy kết bạn trong mục Bạn bè trước khi nhắn tin.");
+                    return;
+                }
                 if (!(await conversationService.checkUserExists(value))) {
                     setFormError(`Không tìm thấy tài khoản "${value}".`);
                     return;
@@ -290,7 +313,18 @@ export default function ChatsPage() {
 
     return (
         <div className={`chats-page${selected ? " chats-page--detail" : ""}`}>
-            <main className="chats-layout">
+            {friendsOpen ? (
+                <FriendsPanel username={username} connected={connected} entries={relationships}
+                              blocked={blockedUsers} presence={presence} act={friends.act}
+                              loading={loading || friends.loading} error={listError || friends.error}
+                              retry={() => setReload(current => current + 1)}
+                              message={peer => {
+                                  setSearch("");
+                                  setFilter("all");
+                                  openConversation("0:" + peer);
+                                  setFriendsOpen(false);
+                              }} />
+            ) : <main className="chats-layout">
                 <aside className="chats-sidebar" aria-label="Hộp thư">
                     <div className="inbox-toolbar" onKeyDown={event => {
                         if (event.key !== "Escape") return;
@@ -364,13 +398,18 @@ export default function ChatsPage() {
                         </>
                     ) : <p className="inbox-placeholder">Chọn một cuộc trò chuyện để xem tin nhắn.</p>}
                 </section>
-            </main>
+            </main>}
 
             <BottomNavigation
                 username={username}
                 connected={connected}
                 onLogoutError={setNotice}
-                onUnavailable={page => setNotice(`Trang ${page} đang được phát triển.`)}
+                friendsOpen={friendsOpen}
+                invitations={invitations}
+                onView={open => {
+                    if (open) setSelected(null);
+                    setFriendsOpen(open);
+                }}
             />
             {(notice || videoCall.notice) && (
                 <div className="inbox-toast" role="status">

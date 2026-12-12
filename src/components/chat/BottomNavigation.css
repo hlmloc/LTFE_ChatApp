@@ -68,6 +68,7 @@
 }
 
 .bottom-navigation__item {
+    position: relative;
     width: 54px;
     min-height: 50px;
     display: flex;
@@ -93,7 +94,7 @@
     background: light-dark(rgba(255, 255, 255, 0.14), var(--chat-soft));
 }
 
-.bottom-navigation__item--active {
+.bottom-navigation__item[aria-pressed="true"] {
     color: light-dark(#ffffff, var(--chat-primary));
     background: light-dark(rgba(255, 255, 255, 0.22), var(--chat-soft));
     font-weight: 700;

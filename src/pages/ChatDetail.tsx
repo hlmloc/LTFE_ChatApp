@@ -589,7 +589,7 @@ export default function ChatDetail({
 
                 if (type === "direct") {
                     if (
-                        decodeMessage(data.mes)?.kind === "block" ||
+                        ["friend", "block"].includes(decodeMessage(data.mes)?.kind ?? "") ||
                         blockedSince(username, name) ||
                         data.type !== 0 ||
                         data.to !== username ||

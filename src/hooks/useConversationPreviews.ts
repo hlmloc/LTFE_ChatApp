@@ -106,7 +106,7 @@ function createCache(username: string | null) {
         let start = records.length - 1;
         while (start >= 0) {
             const kind = decodeMessage(records[start].mes)?.kind;
-            if (kind !== "block" && kind !== "setting" && kind !== "edit" && kind !== "recall" && kind !== "seen") break;
+            if (kind !== "friend" && kind !== "block" && kind !== "setting" && kind !== "edit" && kind !== "recall" && kind !== "seen") break;
             start--;
         }
         const window = records.slice(Math.max(0, start));
@@ -148,7 +148,7 @@ function createCache(username: string | null) {
                 if (username) applySettings(username, [message]);
                 return;
             }
-            if (kind === "seen") return;
+            if (kind === "friend" || kind === "seen") return;
             pending.get(id)?.push(message);
             update(id, [...(windows.get(id) ?? []), message], kind !== "edit" && kind !== "recall");
         },
