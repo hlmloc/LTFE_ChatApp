@@ -18,10 +18,18 @@ export interface UploadedFile {
     mimeType: string;
     size: number;
 }
+export interface UploadedVideo {
+    url: string;
+    name: string;
+    mimeType: string;
+    size: number;
+    duration?: number;
+}
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 const VOICE_UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_VOICE_UPLOAD_PRESET;
 const FILE_UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_FILE_UPLOAD_PRESET;
+const VIDEO_UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_VIDEO_UPLOAD_PRESET;
 
 export async function uploadImage(file: File): Promise<UploadedImage> {
     if (!CLOUD_NAME || !UPLOAD_PRESET) {
@@ -186,5 +194,61 @@ export async function uploadFile(file: File): Promise<UploadedFile> {
         name: file.name,
         mimeType: file.type || "application/octet-stream",
         size: file.size,
+    };
+}
+export async function uploadVideo(file: File): Promise<UploadedVideo> {
+    if (!CLOUD_NAME || !VIDEO_UPLOAD_PRESET) {
+        throw new Error("Chưa cấu hình Cloudinary cho video");
+    }
+
+    const allowedExtensions = ["mp4", "webm", "mov", "ogg", "m4v"];
+    const extension = file.name.split(".").pop()?.toLowerCase();
+
+    if (
+        !file.type.startsWith("video/") &&
+        (!extension || !allowedExtensions.includes(extension))
+    ) {
+        throw new Error("File được chọn không phải video hợp lệ");
+    }
+
+    if (file.size === 0) {
+        throw new Error("File video không được để trống");
+    }
+
+    const MAX_SIZE = 50 * 1024 * 1024; // 50 MB (Cloudinary gói Free hỗ trợ tối đa 100 MB)
+
+    if (file.size > MAX_SIZE) {
+        throw new Error("Video không được vượt quá 50 MB");
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", VIDEO_UPLOAD_PRESET);
+    formData.append("folder", "echochat/videos");
+
+    const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`,
+        {
+            method: "POST",
+            body: formData,
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.error?.message || "Upload video thất bại");
+    }
+
+    if (!data.secure_url) {
+        throw new Error("Cloudinary không trả về URL video");
+    }
+
+    return {
+        url: data.secure_url,
+        name: file.name,
+        mimeType: file.type || "video/mp4",
+        size: file.size,
+        duration: typeof data.duration === "number" ? data.duration : undefined,
     };
 }
