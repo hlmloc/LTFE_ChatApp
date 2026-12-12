@@ -2,9 +2,10 @@ import { webSocketService } from "./WebSocketService";
 import { readRoomMembers, type RoomMember } from "./RoomService";
 import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
-import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord } from "../data/messageProtocol";
+import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord, type VideoAttachment, } from "../data/messageProtocol";
 
 import { createMessageId } from "../data/messageProtocol";
+import { isFriend } from "../data/friends";
 import { blockedSince } from "../data/blockedUsers";
 
 export { createMessageId };
@@ -12,6 +13,9 @@ export { createMessageId };
 function sendChat(username: string, type: "people" | "room", to: string, mes: string) {
     if (type === "people" && blockedSince(username, to)) {
         throw new Error("Không thể gửi tin nhắn khi cuộc trò chuyện đang bị chặn.");
+    }
+    if (type === "people" && !isFriend(username, to)) {
+        throw new Error("Bạn cần kết bạn trước khi nhắn tin.");
     }
     webSocketService.send("SEND_CHAT", { type, to, mes });
 }
@@ -371,6 +375,39 @@ class MessageService {
             attachment: {
                 kind: "file",
                 ...file,
+            },
+            replyTo,
+        });
+
+        await webSocketService.waitUntilConnected();
+        sendChat(myUsername, chatType, to, wireMes);
+
+        return {
+            id: -Date.now(),
+            name: myUsername,
+            to,
+            mes: wireMes,
+            createAt: new Date().toISOString(),
+            type: chatType === "people" ? 0 : 1,
+        };
+    }
+    async sendVideoMessage(
+        to: string,
+        video: Omit<VideoAttachment, "kind">,
+        myUsername: string,
+        chatType: "people" | "room",
+        replyTo?: ReplyTarget,
+    ): Promise<Message> {
+        if (!to.trim()) {
+            throw new Error("Không tìm thấy người nhận hoặc nhóm");
+        }
+
+        const wireMes = encodeMessage({
+            kind: "attachment",
+            messageId: createMessageId(),
+            attachment: {
+                kind: "video",
+                ...video,
             },
             replyTo,
         });

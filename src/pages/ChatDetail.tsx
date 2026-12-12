@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { applyBlockEvents, blockedSince, blockTime, setBlocked, type BlockState } from "../data/blockedUsers";
+import { applyBlockEvents, blockedSince, blockTime, type BlockState } from "../data/blockedUsers";
 import { Ban, X } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 
@@ -30,6 +30,7 @@ import type {
     UploadedImage,
     UploadedVoice,
     UploadedFile,
+    UploadedVideo,
 } from "../services/MediaService";
 import {
     getEditTargetId,
@@ -42,7 +43,8 @@ import {
 } from "../data/messageProtocol";
 import { parseStickerMessage } from "../data/stickers";
 import { getDraftKey } from "../data/messageDrafts";
-import { clearLocalHistory, localHistory, onHistoryCleared } from "../data/localHistory";
+import { useConversationAction } from "../hooks/useConversationAction";
+import { localHistory, onHistoryCleared } from "../data/localHistory";
 
 import "./ChatDetail.css";
 
@@ -112,6 +114,7 @@ export default function ChatDetail({
                                        canLeaveRoom,
                                        leavingRoom,
                                    }: ChatDetailProps) {
+    const requestAction = useConversationAction();
     const since = blockTime(blockState);
     const blocked = Boolean(blockState?.blockedByMe || blockState?.blockedByOther);
     const dispatch = useDispatch<AppDispatch>();
@@ -238,11 +241,12 @@ export default function ChatDetail({
 
                 const fileUrl = attachment.url ?? attachment.src ?? attachment.imageUrl ?? "";
 
-                if (attachment.kind === "image" && fileUrl) {
+                if ((attachment.kind === "image" || attachment.kind === "video") && fileUrl) {
                     media.push({
                         id: baseId,
                         url: fileUrl,
                         sender: msg.name,
+                        type: attachment.kind === "video" ? "video" : "image",
                     });
                     return;
                 }
@@ -378,6 +382,23 @@ export default function ChatDetail({
         setReplyTo(current => current === replyTo ? undefined : current);
     };
 
+    const handleSendVideo = async (video: UploadedVideo) => {
+        if (!username) {
+            throw new Error("Không tìm thấy tài khoản đăng nhập");
+        }
+
+        const message = await messageService.sendVideoMessage(
+            name,
+            video,
+            username,
+            type === "direct" ? "people" : "room",
+            replyTo,
+        );
+
+        dispatch(addMessage(message));
+        setReplyTo(current => current === replyTo ? undefined : current);
+    };
+
     function handleStartEditing(message: DisplayMessage) {
         const targetId = getEditTargetId(message);
         if (!targetId) return;
@@ -424,13 +445,15 @@ export default function ChatDetail({
             author: message.name,
             text: message.attachment?.kind === "image"
                 ? "Hình ảnh"
-                : message.attachment?.kind === "voice"
-                    ? "Tin nhắn thoại"
-                    : message.attachment?.kind === "file"
-                        ? "Tệp đính kèm"
-                        : parseStickerMessage(message.mes)
-                            ? "Sticker"
-                            : message.mes.slice(0, 160),
+                : message.attachment?.kind === "video"
+                    ? "Video"
+                    : message.attachment?.kind === "voice"
+                        ? "Tin nhắn thoại"
+                        : message.attachment?.kind === "file"
+                            ? "Tệp đính kèm"
+                            : parseStickerMessage(message.mes)
+                                ? "Sticker"
+                                : message.mes.slice(0, 160),
             messageId: getEditTargetId(message),
         });
     }
@@ -757,6 +780,8 @@ export default function ChatDetail({
                     </form>
                 )}
             </dialog>
+
+            {/* Cột trái: Toàn bộ khung chat */}
             <div className="chat-detail-main">
                 <ChatHeader
                     blocked={blocked}
@@ -795,7 +820,7 @@ export default function ChatDetail({
                             {blockState?.blockedByMe ? `Bạn đã chặn ${displayName}` : `${displayName} đã chặn bạn`}
                         </span>
                         {blockState?.blockedByMe && (
-                            <button type="button" onClick={() => username && setBlocked(username, name, false)}>
+                            <button type="button" onClick={() => requestAction("unblock", name, conversationId)}>
                                 Bỏ chặn người dùng
                             </button>
                         )}
@@ -837,6 +862,7 @@ export default function ChatDetail({
                             onSendImage={handleSendImage}
                             onSendVoice={handleSendVoice}
                             onSendFile={handleSendFile}
+                            onSendVideo={handleSendVideo}
                             edit={editDraft && {
                                 targetId: editDraft.targetId,
                                 originalText: editDraft.message.mes,
@@ -867,8 +893,8 @@ export default function ChatDetail({
                     onClose={() => setInfoOpen(false)}
                     onOpenSearch={() => setSearchOpen(true)}
                     onOpenTheme={() => openSetting("theme")}
-                    onDeleteConversation={() => username && clearLocalHistory(username, conversationId)}
-                    onBlockMessages={type === "direct" && username ? () => setBlocked(username, name, true) : undefined}
+                    onDeleteConversation={() => requestAction("delete", name, conversationId)}
+                    onBlockMessages={type === "direct" && username ? () => requestAction("block", name, conversationId) : undefined}
                     onOpenNickname={type === "direct" ? () => openSetting("nickname") : undefined}
                 />
             )}

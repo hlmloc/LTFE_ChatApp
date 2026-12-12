@@ -36,6 +36,16 @@ export type FileAttachment = {
     mimeType: string;
     size: number;
 };
+
+export type VideoAttachment = {
+    kind: "video";
+    url: string;
+    name: string;
+    mimeType: string;
+    size: number;
+    duration?: number;
+};
+
 export type CallRecord = {
     callKind: "audio" | "video";
     outcome: "completed" | "missed" | "declined" | "cancelled";
@@ -81,7 +91,15 @@ export type BlockPacket = {
     version: number;
 };
 
+export type FriendPacket = {
+    kind: "friend";
+    action: "request" | "accept" | "decline" | "cancel" | "remove";
+    requestId: string;
+    time: number;
+};
+
 type Packet =
+    | FriendPacket
     | BlockPacket
     | SettingPacket
     | ({ kind: "call"; messageId: string } & CallRecord)
@@ -95,7 +113,7 @@ type Packet =
     | {
     kind: "attachment";
     messageId: string;
-    attachment: ImageAttachment | VoiceAttachment| FileAttachment;
+    attachment: ImageAttachment | VoiceAttachment| FileAttachment| VideoAttachment;
     replyTo?: ReplyTarget;
 }
     | { kind: "seen"; targetId: string }
@@ -108,7 +126,7 @@ export type DisplayMessage = Message & {
     edited?: boolean;
     recalled?: boolean;
     replyTo?: ReplyTarget;
-    attachment?: ImageAttachment | VoiceAttachment | FileAttachment;
+    attachment?: ImageAttachment | VoiceAttachment | FileAttachment | VideoAttachment;
     call?: CallRecord;
 };
 
@@ -132,6 +150,13 @@ export function decodeMessage(mes: string): Packet | null {
 
     try {
         const packet = JSON.parse(mes.slice(PREFIX.length));
+
+        if (packet?.kind === "friend") {
+            if (!["request", "accept", "decline", "cancel", "remove"].includes(packet.action) ||
+                typeof packet.requestId !== "string" || !/^[a-f0-9]{32}$/.test(packet.requestId) ||
+                !Number.isSafeInteger(packet.time) || packet.time <= 0 || packet.time > 8640000000000000) return null;
+            return packet;
+        }
 
         if (packet?.kind === "block") {
             if (typeof packet.eventId !== "string" || !packet.eventId || packet.eventId.length > 80 ||
@@ -235,10 +260,26 @@ export function decodeMessage(mes: string): Packet | null {
                 typeof attachment.size === "number" &&
                 Number.isFinite(attachment.size) &&
                 attachment.size >= 0;
+
+            const isValidVideo =
+                attachment?.kind === "video" &&
+                typeof attachment.url === "string" &&
+                attachment.url.startsWith("https://") &&
+                typeof attachment.name === "string" &&
+                typeof attachment.mimeType === "string" &&
+                attachment.mimeType.startsWith("video/") &&
+                typeof attachment.size === "number" &&
+                Number.isFinite(attachment.size) &&
+                attachment.size >= 0 &&
+                (attachment.duration === undefined ||
+                    (typeof attachment.duration === "number" &&
+                        Number.isFinite(attachment.duration) &&
+                        attachment.duration >= 0));
+
             if (
                 typeof packet.messageId !== "string" ||
                 !packet.messageId ||
-                (!isValidImage && !isValidVoice && !isValidFile)
+                (!isValidImage && !isValidVoice && !isValidFile && !isValidVideo)
             ) {
                 return null;
             }
@@ -323,7 +364,7 @@ export function resolveMessages(records: Message[]): DisplayMessage[] {
             continue;
         }
 
-        if (packet.kind === "setting" || packet.kind === "block") continue;
+        if (packet.kind === "setting" || packet.kind === "block" || packet.kind === "friend") continue;
 
         if (packet.kind === "seen") {
             if (record.type === 0) receipts.add(JSON.stringify([record.to, record.name, packet.targetId]));

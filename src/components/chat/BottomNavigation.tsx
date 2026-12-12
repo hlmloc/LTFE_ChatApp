@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { LogOut, MessageSquare } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { LogOut, MessageSquare, UsersRound } from "lucide-react";
 import ThemeToggle from "../ThemeToggle";
 
 import { authSessionManager } from "../../services/AuthSessionManager";
@@ -9,14 +9,16 @@ import "./BottomNavigation.css";
 type BottomNavigationProps = {
     username?: string | null;
     connected?: boolean;
-    onUnavailable?: (page: string) => void;
+    friendsOpen: boolean;
+    invitations: number;
+    onView: (friends: boolean) => void;
     onLogoutError?: (message: string) => void;
 };
 
 function BottomNavigation({
                               username,
                               connected = false,
-                              onLogoutError,
+                              onLogoutError, friendsOpen, invitations, onView,
                           }: BottomNavigationProps) {
     const navigate = useNavigate();
     const [loggingOut, setLoggingOut] = useState(false);
@@ -59,18 +61,17 @@ function BottomNavigation({
                         />
                     </div>
 
-                    <NavLink
-                        to="/chats"
-                        end
-                        title="Đoạn chat"
-                        className={({ isActive }) =>
-                            "bottom-navigation__item " +
-                            (isActive ? "bottom-navigation__item--active" : "")
-                        }
-                    >
+                    <button type="button" title="Đoạn chat" aria-pressed={!friendsOpen}
+                            className="bottom-navigation__item" onClick={() => onView(false)}>
                         <MessageSquare size={22} aria-hidden="true" />
                         <span>Đoạn chat</span>
-                    </NavLink>
+                    </button>
+                    <button type="button" title="Bạn bè" aria-pressed={friendsOpen}
+                            className="bottom-navigation__item" onClick={() => onView(true)}>
+                        <UsersRound size={22} aria-hidden="true" />
+                        <span>Bạn bè</span>
+                        {invitations > 0 && <span className="friend-count">{invitations}</span>}
+                    </button>
                 </div>
 
                 {/* Cụm dưới: Sáng/Tối & Đăng xuất */}

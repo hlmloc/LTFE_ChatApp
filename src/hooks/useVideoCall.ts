@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CallRecord } from "../data/messageProtocol";
+import { isFriend } from "../data/friends";
 import { blockedSince } from "../data/blockedUsers";
 
 export type CallStatus = "outgoing" | "incoming" | "accepted";
@@ -408,7 +409,7 @@ export function useVideoCall(username: string | null, onFinished?: (peer: string
 
                     const current = callRef.current;
                     if (data.type === "invite") {
-                        if (blockedSince(username, data.from)) return;
+                        if (!isFriend(username, data.from) || blockedSince(username, data.from)) return;
                         if (current) {
                             if (current.id !== data.callId) {
                                 send("reject", { id: data.callId, peer: data.from, status: "incoming", kind: data.callKind === "audio" ? "audio" : "video" });
@@ -493,7 +494,7 @@ export function useVideoCall(username: string | null, onFinished?: (peer: string
     }, [username]);
 
     function invite(peer: string, kind: CallKind = "video") {
-        if (!username || blockedSince(username, peer)) return;
+        if (!username || !isFriend(username, peer) || blockedSince(username, peer)) return;
         if (callRef.current) {
             setNotice("Bạn đang có cuộc gọi.");
             return;

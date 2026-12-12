@@ -64,6 +64,9 @@ function previewText(
     } else if (last.attachment?.kind === "image") {
         kind = "image";
         text = "Hình ảnh";
+    } else if (last.attachment?.kind === "video") {
+        kind = "video";
+        text = "Video";
     } else if (last.attachment?.kind === "file") {
         kind = "file";
         text = last.attachment.name
@@ -106,7 +109,7 @@ function createCache(username: string | null) {
         let start = records.length - 1;
         while (start >= 0) {
             const kind = decodeMessage(records[start].mes)?.kind;
-            if (kind !== "block" && kind !== "setting" && kind !== "edit" && kind !== "recall" && kind !== "seen") break;
+            if (kind !== "friend" && kind !== "block" && kind !== "setting" && kind !== "edit" && kind !== "recall" && kind !== "seen") break;
             start--;
         }
         const window = records.slice(Math.max(0, start));
@@ -136,11 +139,9 @@ function createCache(username: string | null) {
         clear(id: string) {
             windows.delete(id);
             pending.delete(id);
-            if (snapshot.has(id)) {
-                snapshot = new Map(snapshot);
-                snapshot.delete(id);
-                listeners.forEach(notify => notify());
-            }
+            snapshot = new Map(snapshot);
+            snapshot.delete(id);
+            listeners.forEach(notify => notify());
         },
         live(id: string, message: Message) {
             const kind = decodeMessage(message.mes)?.kind;
@@ -148,7 +149,7 @@ function createCache(username: string | null) {
                 if (username) applySettings(username, [message]);
                 return;
             }
-            if (kind === "seen") return;
+            if (kind === "friend" || kind === "seen") return;
             pending.get(id)?.push(message);
             update(id, [...(windows.get(id) ?? []), message], kind !== "edit" && kind !== "recall");
         },

@@ -2,46 +2,39 @@ import {
     type FormEvent,
     type KeyboardEvent,
     type ChangeEvent,
-    type SyntheticEvent,
     useCallback,
     useEffect,
     useLayoutEffect,
     useRef,
-    useState
+    useState,
 } from "react";
 import {
-    Bold,
     Camera,
     Check,
-    Code,
-    Italic,
-    Link,
-    List,
-    Mic,
-    Pause,
-    Play,
-    Square,
     Image as ImageIcon,
-    SmilePlus,
-    Plus,
-    Send,
-    Strikethrough,
-    Type,
+    Mic,
     Paperclip,
-    X
+    Send,
+    SmilePlus,
+    Type,
+    Video,
+    X,
 } from "lucide-react";
 import StickerPicker from "../sticker/StickerPicker";
 import { createStickerMessage, type StickerId } from "../../data/stickers";
 import { readDraft, saveDraft } from "../../data/messageDrafts";
-import "./ChatInput.css";
 import {
     uploadImage,
-    uploadVoice,
     uploadFile,
+    uploadVideo,
     type UploadedImage,
     type UploadedVoice,
     type UploadedFile,
+    type UploadedVideo,
 } from "../../services/MediaService";
+import { applyTextFormat, FORMATS, type Format } from "./chatTextFormat";
+import VoiceRecorderBar, { type VoiceRecorderHandle } from "./VoiceRecorderBar";
+import "./ChatInput.css";
 
 type ChatInputProps = {
     draftKey: string | null;
@@ -49,6 +42,7 @@ type ChatInputProps = {
     onSendImage: (image: UploadedImage) => Promise<void>;
     onSendVoice: (voice: UploadedVoice) => Promise<void>;
     onSendFile: (file: UploadedFile) => Promise<void>;
+    onSendVideo?: (video: UploadedVideo) => Promise<void>;
     edit?: {
         targetId: string;
         originalText: string;
@@ -60,25 +54,11 @@ type ChatInputProps = {
     };
 };
 
-type Format = "bold" | "italic" | "strike" | "code" | "list" | "link";
-
-const formats = [
-    { id: "bold", label: "In đậm", icon: Bold },
-    { id: "italic", label: "In nghiêng", icon: Italic },
-    { id: "strike", label: "Gạch ngang", icon: Strikethrough },
-    { id: "code", label: "Code", icon: Code },
-    { id: "list", label: "Danh sách", icon: List },
-    { id: "link", label: "Liên kết", icon: Link },
-] as const;
-
-const MAX_RECORDING_SECONDS = 60;
-
-function formatDuration(totalSeconds: number): string {
-    if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "0:00";
-    const safeSeconds = Math.floor(totalSeconds);
-    const minutes = Math.floor(safeSeconds / 60);
-    const seconds = String(safeSeconds % 60).padStart(2, "0");
-    return `${minutes}:${seconds}`;
+function isVideoFile(file: File): boolean {
+    return (
+        file.type.startsWith("video/") ||
+        /\.(mp4|webm|mov|m4v|avi|mkv)$/i.test(file.name)
+    );
 }
 
 export default function ChatInput({
@@ -87,40 +67,36 @@ export default function ChatInput({
                                       onSendImage,
                                       onSendVoice,
                                       onSendFile,
-                                      edit
+                                      onSendVideo,
+                                      edit,
                                   }: ChatInputProps) {
     const [message, setMessage] = useState(() => readDraft(draftKey));
     const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
-    const [uploadingImage, setUploadingImage] = useState(false);
-    const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
-    const imageInputRef = useRef<HTMLInputElement>(null);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [toolbarOpen, setToolbarOpen] = useState(false);
 
-    const [isRecording, setIsRecording] = useState(false);
-    const [recordingSeconds, setRecordingSeconds] = useState(0);
-    const [recordedVoiceUrl, setRecordedVoiceUrl] = useState("");
-    const [recordedVoiceFile, setRecordedVoiceFile] = useState<File | null>(null);
-    const [isPlayingPreview, setIsPlayingPreview] = useState(false);
-    const [playbackProgress, setPlaybackProgress] = useState(0);
-    const [previewDuration, setPreviewDuration] = useState<number | null>(null);
-    const [previewCurrentTime, setPreviewCurrentTime] = useState(0);
+    const [showVoiceBar, setShowVoiceBar] = useState(false);
+    const [uploadingVoice, setUploadingVoice] = useState(false);
 
-    const sendingRef = useRef(false);
-    const sendAfterStopRef = useRef(false);
-    const recordingTimerRef = useRef<number | null>(null);
-    const pickerAnchorRef = useRef<HTMLDivElement>(null);
-    const inputRef = useRef<HTMLTextAreaElement>(null);
-    const pendingSelection = useRef<[number, number] | null>(null);
-    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-    const mediaStreamRef = useRef<MediaStream | null>(null);
-    const audioChunksRef = useRef<Blob[]>([]);
-    const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+    const [uploadingImage, setUploadingImage] = useState(false);
+    const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
+
     const [uploadingFile, setUploadingFile] = useState(false);
     const [uploadingFileName, setUploadingFileName] = useState("");
 
+    const [uploadingVideo, setUploadingVideo] = useState(false);
+    const [uploadingVideoName, setUploadingVideoName] = useState("");
+
+    const sendingRef = useRef(false);
+    const pickerAnchorRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLTextAreaElement>(null);
+    const pendingSelection = useRef<[number, number] | null>(null);
+    const voiceRecorderRef = useRef<VoiceRecorderHandle>(null);
+    const imageInputRef = useRef<HTMLInputElement>(null);
+    const mediaInputRef = useRef<HTMLInputElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
     const editTargetId = edit?.targetId;
     const text = edit?.text ?? message;
     const updateMessage = (value: string) => {
@@ -129,23 +105,18 @@ export default function ChatInput({
     };
     const setText = edit?.onChange ?? updateMessage;
     const content = text.trim();
+    const isBusy =
+        sending ||
+        uploadingImage ||
+        uploadingFile ||
+        uploadingVideo ||
+        uploadingVoice;
     const canSubmit = edit
         ? Boolean(content) && content !== edit.originalText.trim() && !sending
-        : (Boolean(content) || Boolean(uploadedImage)) &&
-        !sending &&
-        !uploadingImage &&
-        !uploadingFile;
+        : (Boolean(content) || Boolean(uploadedImage)) && !isBusy;
     const submitLabel = edit ? "Lưu chỉnh sửa" : "Gửi tin nhắn";
-    const showVoiceBar = isRecording || Boolean(recordedVoiceUrl);
 
     const closePicker = useCallback(() => setPickerOpen(false), []);
-
-    const clearRecordingTimer = useCallback(() => {
-        if (recordingTimerRef.current !== null) {
-            window.clearInterval(recordingTimerRef.current);
-            recordingTimerRef.current = null;
-        }
-    }, []);
 
     useEffect(() => {
         if (!pickerOpen) return;
@@ -186,70 +157,15 @@ export default function ChatInput({
         input.setSelectionRange(input.value.length, input.value.length);
     }, [editTargetId, sending]);
 
-    useEffect(() => {
-        return () => {
-            clearRecordingTimer();
-            const recorder = mediaRecorderRef.current;
-
-            if (recorder && recorder.state !== "inactive") {
-                recorder.ondataavailable = null;
-                recorder.onstop = null;
-                recorder.stop();
-            }
-
-            mediaStreamRef.current?.getTracks().forEach((track) => {
-                track.stop();
-            });
-        };
-    }, [clearRecordingTimer]);
-
-    useEffect(() => {
-        return () => {
-            if (recordedVoiceUrl) {
-                URL.revokeObjectURL(recordedVoiceUrl);
-            }
-        };
-    }, [recordedVoiceUrl]);
-
-    const stopRecording = useCallback(() => {
-        clearRecordingTimer();
-
-        const recorder = mediaRecorderRef.current;
-        if (recorder && recorder.state === "recording") {
-            recorder.stop();
-        }
-
-        setIsRecording(false);
-    }, [clearRecordingTimer]);
-
-    useEffect(() => {
-        if (!isRecording) {
-            clearRecordingTimer();
-            return;
-        }
-
-        recordingTimerRef.current = window.setInterval(() => {
-            setRecordingSeconds((seconds) => Math.min(seconds + 1, MAX_RECORDING_SECONDS));
-        }, 1000);
-
-        return clearRecordingTimer;
-    }, [isRecording, clearRecordingTimer]);
-
-    useEffect(() => {
-        if (isRecording && recordingSeconds >= MAX_RECORDING_SECONDS) {
-            stopRecording();
-        }
-    }, [isRecording, recordingSeconds, stopRecording]);
-
-    const sendContent = async (content: string, clearMessage: boolean) => {
-        if (!content || sendingRef.current) return;
+    const sendContent = async (body: string, clearMessage: boolean) => {
+        if (!body || sendingRef.current) return;
 
         sendingRef.current = true;
         setSending(true);
         setError("");
 
         try {
-            await onSend(content);
+            await onSend(body);
             if (clearMessage) {
                 setMessage("");
                 if (readDraft(draftKey) === message) {
@@ -264,13 +180,7 @@ export default function ChatInput({
         }
     };
 
-    const handleImageSelect = async (
-        event: ChangeEvent<HTMLInputElement>
-    ) => {
-        const file = event.target.files?.[0];
-
-        if (!file) return;
-
+    const handleImageFile = async (file: File) => {
         setError("");
         setUploadedImage(null);
         setUploadingImage(true);
@@ -280,226 +190,56 @@ export default function ChatInput({
             setUploadedImage(result);
         } catch (err) {
             setError(
-                err instanceof Error
-                    ? err.message
-                    : "Không thể upload hình ảnh"
+                err instanceof Error ? err.message : "Không thể upload hình ảnh"
             );
         } finally {
             setUploadingImage(false);
-            event.target.value = "";
         }
     };
 
-    const resetVoiceState = useCallback((urlOverride?: string) => {
-        clearRecordingTimer();
-
-        const recorder = mediaRecorderRef.current;
-        if (recorder && recorder.state !== "inactive") {
-            recorder.ondataavailable = null;
-            recorder.onstop = null;
-            recorder.stop();
-        }
-
-        mediaStreamRef.current?.getTracks().forEach((track) => {
-            track.stop();
-        });
-
-        if (previewAudioRef.current) {
-            previewAudioRef.current.pause();
-            previewAudioRef.current.currentTime = 0;
-        }
-
-        mediaStreamRef.current = null;
-        audioChunksRef.current = [];
-        sendAfterStopRef.current = false;
-
-        setIsRecording(false);
-        setIsPlayingPreview(false);
-        setPlaybackProgress(0);
-        setPreviewDuration(null);
-        setPreviewCurrentTime(0);
-        setRecordingSeconds(0);
-        setRecordedVoiceFile(null);
-
-        const urlToRevoke = urlOverride ?? recordedVoiceUrl;
-        if (urlToRevoke) {
-            URL.revokeObjectURL(urlToRevoke);
-        }
-        setRecordedVoiceUrl("");
-    }, [clearRecordingTimer, recordedVoiceUrl]);
-
-    const uploadAndSendVoice = useCallback(async (voiceFile: File, urlOverride?: string) => {
-        if (sendingRef.current) return;
+    const handleVideoFile = async (file: File) => {
+        if (sendingRef.current || !onSendVideo) return;
 
         sendingRef.current = true;
-        setSending(true);
+        setUploadingVideo(true);
+        setUploadingVideoName(file.name);
         setError("");
 
         try {
-            const uploadedVoice = await uploadVoice(voiceFile);
-            await onSendVoice(uploadedVoice);
-            resetVoiceState(urlOverride);
+            const uploadedVideo = await uploadVideo(file);
+            await onSendVideo(uploadedVideo);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Không thể gửi tin nhắn thoại"
-            );
+            setError(err instanceof Error ? err.message : "Không thể gửi video");
         } finally {
             sendingRef.current = false;
-            setSending(false);
-        }
-    }, [onSendVoice, resetVoiceState]);
-
-    const startRecording = async () => {
-        try {
-            clearRecordingTimer();
-            setError("");
-            setRecordingSeconds(0);
-            setIsPlayingPreview(false);
-            setPlaybackProgress(0);
-            setPreviewDuration(null);
-            setPreviewCurrentTime(0);
-            sendAfterStopRef.current = false;
-
-            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-                throw new Error("Trình duyệt không hỗ trợ ghi âm");
-            }
-
-            if (recordedVoiceUrl) {
-                URL.revokeObjectURL(recordedVoiceUrl);
-            }
-
-            setRecordedVoiceUrl("");
-            setRecordedVoiceFile(null);
-            audioChunksRef.current = [];
-
-            const stream = await navigator.mediaDevices.getUserMedia({
-                audio: true,
-            });
-
-            mediaStreamRef.current = stream;
-
-            const mimeTypes = [
-                "audio/webm;codecs=opus",
-                "audio/ogg;codecs=opus",
-                "audio/webm",
-                "audio/ogg",
-            ];
-
-            const supportedType = mimeTypes.find((type) =>
-                MediaRecorder.isTypeSupported(type)
-            );
-
-            const recorder = supportedType
-                ? new MediaRecorder(stream, { mimeType: supportedType })
-                : new MediaRecorder(stream);
-
-            mediaRecorderRef.current = recorder;
-
-            recorder.ondataavailable = (event) => {
-                if (event.data.size > 0) {
-                    audioChunksRef.current.push(event.data);
-                }
-            };
-
-            recorder.onstop = () => {
-                const blob = new Blob(audioChunksRef.current, {
-                    type: recorder.mimeType || "audio/webm",
-                });
-
-                const extension = blob.type.includes("ogg") ? "ogg" : "webm";
-
-                const file = new File(
-                    [blob],
-                    `voice-${Date.now()}.${extension}`,
-                    { type: blob.type }
-                );
-
-                const url = URL.createObjectURL(blob);
-
-                setRecordedVoiceFile(file);
-                setRecordedVoiceUrl(url);
-                setPlaybackProgress(0);
-                setPreviewCurrentTime(0);
-
-                stream.getTracks().forEach((track) => track.stop());
-                mediaStreamRef.current = null;
-
-                if (sendAfterStopRef.current) {
-                    sendAfterStopRef.current = false;
-                    void uploadAndSendVoice(file, url);
-                }
-            };
-
-            recorder.start();
-            setIsRecording(true);
-        } catch (err) {
-            clearRecordingTimer();
-            mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
-            mediaStreamRef.current = null;
-
-            setIsRecording(false);
-
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Không thể bắt đầu ghi âm"
-            );
+            setUploadingVideo(false);
+            setUploadingVideoName("");
         }
     };
 
-    const cancelRecording = () => {
-        resetVoiceState();
+    const handleImageSelect = async (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (!file) return;
+
+        await handleImageFile(file);
     };
 
-    const togglePreviewPlayback = () => {
-        const audio = previewAudioRef.current;
-        if (!audio) return;
+    const handleMediaSelect = async (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (!file) return;
 
-        if (audio.paused) {
-            void audio.play();
-        } else {
-            audio.pause();
-        }
-    };
-
-    const handlePreviewLoadedMetadata = (event: SyntheticEvent<HTMLAudioElement>) => {
-        const audio = event.currentTarget;
-        if (audio.duration === Infinity) {
-            audio.currentTime = 1e101;
-            audio.ontimeupdate = () => {
-                audio.ontimeupdate = null;
-                audio.currentTime = 0;
-                if (Number.isFinite(audio.duration)) {
-                    setPreviewDuration(audio.duration);
-                }
-            };
-        } else if (Number.isFinite(audio.duration)) {
-            setPreviewDuration(audio.duration);
-        }
-    };
-
-    const handleVoiceAction = async () => {
-        if (sendingRef.current) return;
-
-        if (isRecording) {
-            sendAfterStopRef.current = true;
-            stopRecording();
+        if (isVideoFile(file)) {
+            await handleVideoFile(file);
             return;
         }
 
-        if (!recordedVoiceFile) {
-            return;
-        }
-
-        await uploadAndSendVoice(recordedVoiceFile);
+        await handleImageFile(file);
     };
 
     const handleSendUploadedImage = async () => {
-        if (!uploadedImage || uploadingImage || sendingRef.current) {
-            return;
-        }
+        if (!uploadedImage || uploadingImage || sendingRef.current) return;
 
         sendingRef.current = true;
         setSending(true);
@@ -510,26 +250,19 @@ export default function ChatInput({
             setUploadedImage(null);
         } catch (err) {
             setError(
-                err instanceof Error
-                    ? err.message
-                    : "Không thể gửi hình ảnh"
+                err instanceof Error ? err.message : "Không thể gửi hình ảnh"
             );
         } finally {
             sendingRef.current = false;
             setSending(false);
         }
     };
-    const handleFileChange = async (
-        event: ChangeEvent<HTMLInputElement>
-    ) => {
-        const file = event.target.files?.[0];
 
-        // Cho phép chọn lại cùng một file ở lần tiếp theo
+    const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
         event.target.value = "";
 
-        if (!file || sendingRef.current) {
-            return;
-        }
+        if (!file || sendingRef.current) return;
 
         sendingRef.current = true;
         setUploadingFile(true);
@@ -538,65 +271,28 @@ export default function ChatInput({
 
         try {
             const uploadedFile = await uploadFile(file);
-
             await onSendFile(uploadedFile);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Không thể gửi file"
-            );
+            setError(err instanceof Error ? err.message : "Không thể gửi file");
         } finally {
             sendingRef.current = false;
             setUploadingFile(false);
             setUploadingFileName("");
         }
     };
-    const updateSelection = (start: number, end: number, replacement: string, nextStart: number, nextEnd: number) => {
-        pendingSelection.current = [nextStart, nextEnd];
-        setText(text.slice(0, start) + replacement + text.slice(end));
-    };
 
-    const applyFormat = (format: Format) => {
+    const handleFormat = (format: Format) => {
         const input = inputRef.current;
         if (!input || sendingRef.current) return;
 
-        const start = input.selectionStart;
-        const end = input.selectionEnd;
-        const selected = text.slice(start, end);
-
-        if (format === "list") {
-            const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-            const nextLine = text.indexOf("\n", end);
-            const lineEnd = nextLine === -1 ? text.length : nextLine;
-            const source = text.slice(lineStart, lineEnd);
-            const formatted = source.split("\n").map(line => line.startsWith("- ") ? line : `- ${line}`).join("\n");
-            const offset = formatted.length - source.length;
-            const cursor = start + (source.startsWith("- ") ? 0 : 2);
-            updateSelection(lineStart, lineEnd, formatted, start === end ? cursor : lineStart, start === end ? cursor : end + offset);
-            return;
-        }
-
-        if (format === "link") {
-            const title = selected || "liên kết";
-            const replacement = `[${title}](https://)`;
-            const urlStart = start + title.length + 3;
-            updateSelection(start, end, replacement, urlStart, urlStart + 8);
-            return;
-        }
-
-        const codeBlock = selected.includes("\n");
-        const markers = {
-            bold: ["**", "**", "văn bản"],
-            italic: ["*", "*", "văn bản"],
-            strike: ["~~", "~~", "văn bản"],
-            code: codeBlock
-                ? [start === 0 || text[start - 1] === "\n" ? "```\n" : "\n```\n", end === text.length || text[end] === "\n" ? "\n```" : "\n```\n", "code"]
-                : ["`", "`", "code"],
-        } as const;
-        const [before, after, placeholder] = markers[format];
-        const content = selected || placeholder;
-        updateSelection(start, end, before + content + after, start + before.length, start + before.length + content.length);
+        const { nextText, nextSelection } = applyTextFormat(
+            text,
+            input.selectionStart,
+            input.selectionEnd,
+            format
+        );
+        pendingSelection.current = nextSelection;
+        setText(nextText);
     };
 
     const submitText = async () => {
@@ -632,12 +328,16 @@ export default function ChatInput({
             const key = event.key.toLowerCase();
             if (key === "b" || key === "i") {
                 event.preventDefault();
-                applyFormat(key === "b" ? "bold" : "italic");
+                handleFormat(key === "b" ? "bold" : "italic");
                 return;
             }
         }
 
-        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+        if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+        ) {
             event.preventDefault();
             void submitText();
         }
@@ -650,7 +350,8 @@ export default function ChatInput({
         const start = input.selectionStart;
         const end = input.selectionEnd;
         const cursor = start + emoji.length;
-        updateSelection(start, end, emoji, cursor, cursor);
+        pendingSelection.current = [cursor, cursor];
+        setText(text.slice(0, start) + emoji + text.slice(end));
     };
 
     const handleStickerSelect = (stickerId: StickerId) => {
@@ -658,21 +359,13 @@ export default function ChatInput({
         void sendContent(createStickerMessage(stickerId), false);
     };
 
-    const displayPreviewSeconds = previewDuration !== null
-        ? (isPlayingPreview || previewCurrentTime > 0
-            ? Math.max(previewDuration - previewCurrentTime, 0)
-            : previewDuration)
-        : recordingSeconds;
-
-    const recordingTime = formatDuration(
-        isRecording ? recordingSeconds : displayPreviewSeconds
-    );
-    const recordingProgress = Math.min((recordingSeconds / MAX_RECORDING_SECONDS) * 100, 100);
-    const progressPercent = isRecording ? recordingProgress : playbackProgress;
-
     return (
         <form
-            className={edit ? "chat-input-container chat-input-container--editing" : "chat-input-container"}
+            className={
+                edit
+                    ? "chat-input-container chat-input-container--editing"
+                    : "chat-input-container"
+            }
             onSubmit={handleSubmit}
         >
             <input
@@ -683,17 +376,60 @@ export default function ChatInput({
                 onChange={handleImageSelect}
             />
             <input
+                ref={mediaInputRef}
+                type="file"
+                accept={
+                    onSendVideo
+                        ? "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/*"
+                        : "image/jpeg,image/png,image/webp,image/gif"
+                }
+                hidden
+                onChange={handleMediaSelect}
+            />
+            <input
                 ref={fileInputRef}
                 type="file"
                 accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar,.7z"
                 hidden
                 onChange={handleFileChange}
             />
-            <button type="button" className="btn-camera">
+
+            <button
+                type="button"
+                className="btn-camera"
+                aria-label="Gửi hình ảnh"
+                title="Gửi hình ảnh"
+                disabled={isBusy || Boolean(edit)}
+                onClick={() => imageInputRef.current?.click()}
+            >
                 <Camera size={20} strokeWidth={2.5} />
             </button>
 
-            <div className={`input-wrapper${showVoiceBar ? " input-wrapper--voice" : ""}`}>
+            <div
+                className={`input-wrapper${
+                    showVoiceBar ? " input-wrapper--voice" : ""
+                }`}
+            >
+                {edit && (
+                    <div className="edit-draft-bar" id="edit-draft-label">
+                        <span>Đang chỉnh sửa tin nhắn</span>
+                        <button
+                            type="button"
+                            aria-label="Hủy chỉnh sửa"
+                            disabled={sending}
+                            onClick={edit.onCancel}
+                        >
+                            <X size={14} />
+                        </button>
+                    </div>
+                )}
+
+                {(error || edit?.error) && (
+                    <p className="upload-status" role="alert">
+                        {edit?.error || error}
+                    </p>
+                )}
+
                 {uploadingImage && (
                     <p className="upload-status">Đang tải hình ảnh lên...</p>
                 )}
@@ -705,7 +441,6 @@ export default function ChatInput({
                             alt={uploadedImage.name}
                             title={uploadedImage.name}
                         />
-
                         <button
                             type="button"
                             className="remove-preview-btn"
@@ -719,22 +454,34 @@ export default function ChatInput({
                 )}
 
                 {!showVoiceBar && toolbarOpen && (
-                    <div className="format-toolbar" role="toolbar" aria-label="Định dạng tin nhắn">
-                        {formats.map(({ id, label, icon: Icon }) => (
+                    <div
+                        className="format-toolbar"
+                        role="toolbar"
+                        aria-label="Định dạng tin nhắn"
+                    >
+                        {FORMATS.map(({ id, label, icon: Icon }) => (
                             <button
                                 key={id}
                                 type="button"
                                 aria-label={label}
                                 title={label}
                                 disabled={sending}
-                                onMouseDown={event => event.preventDefault()}
-                                onClick={() => applyFormat(id)}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() => handleFormat(id)}
                             >
                                 <Icon size={17} strokeWidth={2} />
                             </button>
                         ))}
                     </div>
                 )}
+
+                {uploadingVideo && (
+                    <div className="file-upload-status">
+                        <Video size={16} />
+                        <span>Đang tải video: {uploadingVideoName}</span>
+                    </div>
+                )}
+
                 {uploadingFile && (
                     <div className="file-upload-status">
                         <Paperclip size={16} />
@@ -742,110 +489,33 @@ export default function ChatInput({
                     </div>
                 )}
 
-                <div className={`input-entry${showVoiceBar ? " input-entry--voice" : ""}`}>
-                    {showVoiceBar ? (
-                        <div className="voice-recording-bar">
-                            {recordedVoiceUrl && (
-                                <audio
-                                    ref={previewAudioRef}
-                                    src={recordedVoiceUrl}
-                                    preload="metadata"
-                                    onLoadedMetadata={handlePreviewLoadedMetadata}
-                                    onDurationChange={(event) => {
-                                        if (Number.isFinite(event.currentTarget.duration)) {
-                                            setPreviewDuration(event.currentTarget.duration);
-                                        }
-                                    }}
-                                    onPlay={() => setIsPlayingPreview(true)}
-                                    onPause={() => setIsPlayingPreview(false)}
-                                    onEnded={() => {
-                                        setIsPlayingPreview(false);
-                                        setPlaybackProgress(0);
-                                        setPreviewCurrentTime(0);
-                                    }}
-                                    onTimeUpdate={(event) => {
-                                        const audio = event.currentTarget;
-                                        if (Number.isFinite(audio.duration) && audio.duration > 0) {
-                                            setPreviewCurrentTime(audio.currentTime);
-                                            setPlaybackProgress((audio.currentTime / audio.duration) * 100);
-                                        }
-                                    }}
-                                />
-                            )}
+                <div
+                    className={`input-entry${
+                        showVoiceBar ? " input-entry--voice" : ""
+                    }`}
+                >
+                    <VoiceRecorderBar
+                        ref={voiceRecorderRef}
+                        disabled={isBusy}
+                        onSendVoice={onSendVoice}
+                        onError={setError}
+                        onActiveChange={setShowVoiceBar}
+                        onBusyChange={setUploadingVoice}
+                    />
 
-                            <button
-                                type="button"
-                                className="voice-recording-cancel"
-                                aria-label="Hủy bản ghi âm"
-                                title="Hủy bản ghi âm"
-                                disabled={sending}
-                                onClick={cancelRecording}
-                            >
-                                <X size={14} strokeWidth={2.75} />
-                            </button>
-
-                            <div className="voice-recording-track">
-                                <div
-                                    className={`voice-recording-progress${isRecording ? " voice-recording-progress--recording" : " voice-recording-progress--playing"}`}
-                                    style={{ width: `${progressPercent}%` }}
-                                />
-
-                                <button
-                                    type="button"
-                                    className="voice-recording-stop"
-                                    disabled={sending}
-                                    aria-label={
-                                        isRecording
-                                            ? "Dừng ghi âm"
-                                            : isPlayingPreview
-                                                ? "Tạm dừng nghe thử"
-                                                : "Nghe thử bản ghi"
-                                    }
-                                    title={
-                                        isRecording
-                                            ? "Dừng ghi âm"
-                                            : isPlayingPreview
-                                                ? "Tạm dừng"
-                                                : "Nghe thử"
-                                    }
-                                    onClick={isRecording ? stopRecording : togglePreviewPlayback}
-                                >
-                                    {isRecording ? (
-                                        <Square size={10} fill="currentColor" strokeWidth={0} />
-                                    ) : isPlayingPreview ? (
-                                        <Pause size={12} fill="currentColor" strokeWidth={0} />
-                                    ) : (
-                                        <Play size={12} fill="currentColor" strokeWidth={0} className="voice-play-icon" />
-                                    )}
-                                </button>
-
-                                <span className="voice-recording-time">
-                                    {recordingTime}
-                                </span>
-                            </div>
-
-                            <button
-                                type="button"
-                                className="voice-recording-send"
-                                disabled={sending}
-                                aria-label="Gửi tin nhắn thoại"
-                                title={sending ? "Đang gửi..." : "Gửi tin nhắn thoại"}
-                                onClick={() => void handleVoiceAction()}
-                            >
-                                <Send size={16} strokeWidth={2.2} />
-                            </button>
-                        </div>
-                    ) : (
+                    {!showVoiceBar && (
                         <>
                             <button
                                 type="button"
-                                className={`format-toggle${toolbarOpen ? " format-toggle--active" : ""}`}
+                                className={`format-toggle${
+                                    toolbarOpen ? " format-toggle--active" : ""
+                                }`}
                                 aria-label="Bật hoặc tắt thanh định dạng"
                                 aria-pressed={toolbarOpen}
                                 title="Định dạng tin nhắn"
                                 disabled={sending}
                                 onClick={() => {
-                                    setToolbarOpen(current => !current);
+                                    setToolbarOpen((current) => !current);
                                     closePicker();
                                     inputRef.current?.focus();
                                 }}
@@ -858,10 +528,16 @@ export default function ChatInput({
                                 rows={1}
                                 placeholder="Nhắn tin..."
                                 className="text-input"
-                                aria-label={edit ? "Nội dung chỉnh sửa" : "Nội dung tin nhắn"}
-                                aria-describedby={edit ? "edit-draft-label" : undefined}
+                                aria-label={
+                                    edit
+                                        ? "Nội dung chỉnh sửa"
+                                        : "Nội dung tin nhắn"
+                                }
+                                aria-describedby={
+                                    edit ? "edit-draft-label" : undefined
+                                }
                                 value={text}
-                                onChange={event => setText(event.target.value)}
+                                onChange={(event) => setText(event.target.value)}
                                 onKeyDown={handleKeyDown}
                                 disabled={sending}
                             />
@@ -873,42 +549,59 @@ export default function ChatInput({
                                             type="button"
                                             aria-label="Bắt đầu ghi âm"
                                             title="Ghi âm"
-                                            disabled={sending || uploadingImage}
-                                            onClick={() => void startRecording()}
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                                void voiceRecorderRef.current?.startRecording()
+                                            }
                                         >
                                             <Mic size={22} strokeWidth={1.75} />
                                         </button>
 
                                         <button
                                             type="button"
-                                            aria-label="Gửi hình ảnh"
-                                            title="Gửi hình ảnh"
-                                            disabled={sending || uploadingImage || uploadingFile}
-                                            onClick={() => imageInputRef.current?.click()}
+                                            aria-label={
+                                                onSendVideo
+                                                    ? "Chọn ảnh hoặc video"
+                                                    : "Chọn hình ảnh"
+                                            }
+                                            title={
+                                                onSendVideo
+                                                    ? "Ảnh / Video"
+                                                    : "Hình ảnh"
+                                            }
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                                mediaInputRef.current?.click()
+                                            }
                                         >
                                             <ImageIcon size={22} strokeWidth={1.75} />
                                         </button>
+
                                         <button
                                             type="button"
-                                            aria-label="Gửi file"
-                                            title="Gửi file"
-                                            disabled={sending || uploadingImage || uploadingFile}
-                                            onClick={() => fileInputRef.current?.click()}
+                                            aria-label="Đính kèm tệp"
+                                            title="Đính kèm tệp"
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                                fileInputRef.current?.click()
+                                            }
                                         >
-                                            <Paperclip size={22} strokeWidth={1.75} />
+                                            <Paperclip size={21} strokeWidth={1.75} />
                                         </button>
-                                        <div className="sticker-anchor" ref={pickerAnchorRef}>
+
+                                        <div
+                                            className="sticker-anchor"
+                                            ref={pickerAnchorRef}
+                                        >
                                             <button
                                                 type="button"
                                                 className="sticker-trigger"
-                                                aria-label="Chọn emoji hoặc sticker"
+                                                aria-label="Chọn biểu tượng cảm xúc hoặc sticker"
                                                 aria-expanded={pickerOpen}
-                                                aria-haspopup="dialog"
-                                                title="Emoji và sticker"
-                                                disabled={sending || uploadingFile}
-                                                onMouseDown={event => event.preventDefault()}
+                                                title="Emoji & Sticker"
+                                                disabled={sending}
                                                 onClick={() => {
-                                                    setPickerOpen(current => !current);
+                                                    setPickerOpen((open) => !open);
                                                     setToolbarOpen(false);
                                                 }}
                                             >
@@ -924,34 +617,31 @@ export default function ChatInput({
                                                 />
                                             )}
                                         </div>
-
-                                        <button type="button" aria-label="Thêm">
-                                            <Plus size={24} strokeWidth={1.75} />
-                                        </button>
                                     </>
                                 )}
 
                                 <button
                                     type="submit"
-                                    className={edit ? "save-edit-button" : "send-button"}
-                                    disabled={!canSubmit}
-                                    title={submitLabel}
-                                    aria-label={submitLabel}
-                                >
-                                    {edit
-                                        ? <Check size={18} aria-hidden="true" />
-                                        : <Send size={20} strokeWidth={1.75} />
+                                    className={
+                                        edit
+                                            ? "btn-send save-edit-button"
+                                            : "btn-send"
                                     }
+                                    aria-label={submitLabel}
+                                    title={submitLabel}
+                                    disabled={!canSubmit}
+                                >
+                                    {edit ? (
+                                        <Check size={20} strokeWidth={2.4} />
+                                    ) : (
+                                        <Send size={20} strokeWidth={2} />
+                                    )}
                                 </button>
                             </div>
                         </>
                     )}
                 </div>
             </div>
-
-            {(edit?.error || error) && (
-                <p className="send-error">{edit?.error || error}</p>
-            )}
         </form>
     );
 }

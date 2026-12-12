@@ -359,3 +359,29 @@
 .block-footer button:hover {
     filter: brightness(.94);
 }
+
+.conversation-confirm {
+    width: min(442px, calc(100% - 32px));
+    padding: 18px 22px 16px;
+    overflow-wrap: anywhere;
+}
+
+.conversation-confirm::backdrop { background: rgb(0 0 0 / 46%); }
+.conversation-confirm h2 { font-size: 20px; line-height: 1.35; color: inherit; }
+.conversation-confirm p { margin-top: 10px; line-height: 1.5; }
+.conversation-confirm [role="alert"] { color: light-dark(#b91c1c, #fda4af); }
+.conversation-confirm footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.conversation-confirm button {
+    padding: 0 22px;
+    min-height: 45px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    font-weight: 600;
+    color: inherit;
+}
+.conversation-confirm button:hover { background: var(--inbox-soft); }
+.conversation-confirm .danger { background: #d91120; color: white; }
+.conversation-confirm .danger:hover { background: #b60d19; }
+.conversation-confirm .restore { background: #4939bd; color: white; }
+.conversation-confirm .restore:hover { background: #392da0; }
