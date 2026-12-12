@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LogIn, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
+import { LogIn, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useBlockedUsers } from "../data/blockedUsers";
 
@@ -29,7 +29,6 @@ import { useOnlinePresence } from "../hooks/useOnlinePresence";
 import { useUnreadCounts } from "../hooks/useUnreadCounts";
 
 const chatActions = {
-    direct: { title: "Nhắn tin 1-1", label: "Tên người dùng", submit: "Mở chat", icon: MessageCircle },
     join: { title: "Tham gia phòng", label: "Tên phòng", submit: "Tham gia", icon: LogIn },
     create: { title: "Tạo nhóm", label: "Tên nhóm", submit: "Tạo nhóm", icon: UsersRound },
 };
@@ -133,7 +132,7 @@ export default function ChatsPage() {
         }).catch(() => setNotice("Không thể lưu lịch sử cuộc gọi."));
     });
     const [leaving, setLeaving] = useState(false);
-    const [action, setAction] = useState<ChatAction>("direct");
+    const [action, setAction] = useState<ChatAction>("join");
     const [name, setName] = useState("");
     const [formError, setFormError] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -205,6 +204,13 @@ export default function ChatsPage() {
         }
     }
 
+    const groupList = Array.from(chats.values())
+        .filter(item => item.type === 1)
+        .map(item => ({
+            name: item.name,
+            actionTime: previews.get(`1:${item.name}`)?.sentAt || item.actionTime,
+        }));
+
     const peers = Array.from(chats.values())
         .filter(item => item.type === 0 && !blockedUsers.has(item.name))
         .map(item => item.name)
@@ -255,35 +261,20 @@ export default function ChatsPage() {
         event.preventDefault();
         const value = name.trim();
         if (!value || submitting || !connected) return;
-        if (action === "direct" && value === username) {
-            setFormError("Hãy nhập tên người dùng khác.");
-            return;
-        }
         setFormError("");
         setSubmitting(true);
         try {
-            if (action === "direct") {
-                if (relationships.get(value)?.status !== "friends") {
-                    setFormError("Hãy kết bạn trong mục Bạn bè trước khi nhắn tin.");
-                    return;
-                }
-                if (!(await conversationService.checkUserExists(value))) {
-                    setFormError(`Không tìm thấy tài khoản "${value}".`);
-                    return;
-                }
-                setSelected({ id: `0:${value}`, name: value, type: "direct" });
-            } else {
-                let roomName = value;
-                if (action === "create") roomName = (await roomService.createRoom(value)).name;
-                else await roomService.joinRoom(value);
+            let roomName = value;
+            if (action === "create") roomName = (await roomService.createRoom(value)).name;
+            else await roomService.joinRoom(value);
 
-                setRoomChanges(current => new Map(current).set(roomName, true));
-                setFilter("group");
-                setSearch("");
-                setSelected({ id: `1:${roomName}`, name: roomName, type: "group" });
-                setReload(current => current + 1);
-                setNotice(action === "create" ? `Đã tạo nhóm "${roomName}".` : `Đã tham gia phòng "${roomName}".`);
-            }
+            setRoomChanges(current => new Map(current).set(roomName, true));
+            setFilter("group");
+            setSearch("");
+            setSelected({ id: `1:${roomName}`, name: roomName, type: "group" });
+            setFriendsOpen(false);
+            setReload(current => current + 1);
+            setNotice(action === "create" ? `Đã tạo nhóm "${roomName}".` : `Đã tham gia phòng "${roomName}".`);
             dialog.current?.close();
         } catch (error) {
             setFormError(errorText(error, "Không thể hoàn tất thao tác."));
@@ -309,98 +300,101 @@ export default function ChatsPage() {
         }
     }
 
-    async function copyRoomName(roomName: string) {
-        try {
-            await navigator.clipboard.writeText(roomName);
-            setNotice("Đã sao chép tên phòng.");
-        } catch {
-            setNotice(`Sao chép tên phòng thủ công: ${roomName}`);
-        }
-    }
-
     return (
         <div className={`chats-page${selected ? " chats-page--detail" : ""}`}>
             <ConversationActions user={username}>
-            {friendsOpen ? (
-                <FriendsPanel username={username} connected={connected} entries={relationships}
-                              blocked={blockedUsers} presence={presence} act={friends.act}
-                              loading={loading || friends.loading} error={listError || friends.error}
-                              retry={() => setReload(current => current + 1)}
-                              message={peer => {
-                                  setSearch("");
-                                  setFilter("all");
-                                  openConversation("0:" + peer);
-                                  setFriendsOpen(false);
-                              }} />
-            ) : <main className="chats-layout">
-                <aside className="chats-sidebar" aria-label="Hộp thư">
-                    <div className="inbox-toolbar" onKeyDown={event => {
-                        if (event.key !== "Escape") return;
-                        const menu = composeMenu.current;
-                        if (menu?.open) {
-                            menu.open = false;
-                            menu.querySelector("summary")?.focus();
-                        }
-                    }}>
-                        <div className="inbox-account" title={connected ? "Đã kết nối" : "Mất kết nối"}>
-                            <span>{username || "Người dùng"}</span>
-                        </div>
-                        <details name="inbox-menu" ref={composeMenu} className="inbox-menu">
-                            <summary ref={composeButton} className="inbox-icon" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
-                                <SquarePen size={23} aria-hidden="true" />
-                            </summary>
-                            <div className="inbox-menu__panel inbox-menu__panel--right">
-                                {(Object.keys(chatActions) as ChatAction[]).map(key => {
-                                    const { title, icon: Icon } = chatActions[key];
-                                    return <button key={key} type="button" disabled={!connected} onClick={() => openAction(key)}>
-                                        <Icon size={18} aria-hidden="true" />{title}
-                                    </button>;
-                                })}
+                {friendsOpen ? (
+                    <FriendsPanel
+                        username={username}
+                        connected={connected}
+                        entries={relationships}
+                        blocked={blockedUsers}
+                        presence={presence}
+                        act={friends.act}
+                        groups={groupList}
+                        openGroup={groupName => {
+                            setSearch("");
+                            setFilter("all");
+                            openConversation("1:" + groupName);
+                            setFriendsOpen(false);
+                        }}
+                        onCreateGroup={() => openAction("create")}
+                        loading={loading || friends.loading}
+                        error={listError || friends.error}
+                        retry={() => setReload(current => current + 1)}
+                        message={peer => {
+                            setSearch("");
+                            setFilter("all");
+                            openConversation("0:" + peer);
+                            setFriendsOpen(false);
+                        }}
+                    />
+                ) : <main className="chats-layout">
+                    <aside className="chats-sidebar" aria-label="Hộp thư">
+                        <div className="inbox-toolbar" onKeyDown={event => {
+                            if (event.key !== "Escape") return;
+                            const menu = composeMenu.current;
+                            if (menu?.open) {
+                                menu.open = false;
+                                menu.querySelector("summary")?.focus();
+                            }
+                        }}>
+                            <div className="inbox-account" title={connected ? "Đã kết nối" : "Mất kết nối"}>
+                                <span>{username || "Người dùng"}</span>
                             </div>
-                        </details>
-                    </div>
+                            <details name="inbox-menu" ref={composeMenu} className="inbox-menu">
+                                <summary ref={composeButton} className="inbox-icon" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
+                                    <SquarePen size={23} aria-hidden="true" />
+                                </summary>
+                                <div className="inbox-menu__panel inbox-menu__panel--right">
+                                    {(Object.keys(chatActions) as ChatAction[]).map(key => {
+                                        const { title, icon: Icon } = chatActions[key];
+                                        return <button key={key} type="button" disabled={!connected} onClick={() => openAction(key)}>
+                                            <Icon size={18} aria-hidden="true" />{title}
+                                        </button>;
+                                    })}
+                                </div>
+                            </details>
+                        </div>
 
-                    <ChatSearchBar value={search} onChange={setSearch} />
-                    <div className="inbox-list-heading">
-                        <h1>Tin nhắn</h1>
-                        <button type="button" className="inbox-icon" aria-label="Tải lại" title="Tải lại"
-                                disabled={!connected || loading} onClick={() => setReload(current => current + 1)}>
-                            <RefreshCw size={17} aria-hidden="true" />
-                        </button>
-                    </div>
-                    <ConversationFilters activeFilter={filter} totalCount={all.length} directCount={directCount}
-                                         groupCount={all.length - directCount} onChange={setFilter} />
+                        <ChatSearchBar value={search} onChange={setSearch} />
+                        <div className="inbox-list-heading">
+                            <h1>Tin nhắn</h1>
+                            <button type="button" className="inbox-icon" aria-label="Tải lại" title="Tải lại"
+                                    disabled={!connected || loading} onClick={() => setReload(current => current + 1)}>
+                                <RefreshCw size={17} aria-hidden="true" />
+                            </button>
+                        </div>
+                        <ConversationFilters activeFilter={filter} totalCount={all.length} directCount={directCount}
+                                             groupCount={all.length - directCount} onChange={setFilter} />
 
-                    {listError && <p className="inbox-state" role="alert">{listError}</p>}
-                    {all.length > 0 ? (
-                        <ConversationList conversations={visible} onSelect={openConversation} />
-                    ) : !listError && (
-                        <p className="inbox-state" role="status">
-                            {loading ? "Đang tải hộp thư..." : "Chưa có cuộc trò chuyện nào."}
-                        </p>
-                    )}
-                </aside>
+                        {listError && <p className="inbox-state" role="alert">{listError}</p>}
+                        {all.length > 0 ? (
+                            <ConversationList conversations={visible} onSelect={openConversation} />
+                        ) : !listError && (
+                            <p className="inbox-state" role="status">
+                                {loading ? "Đang tải hộp thư..." : "Chưa có cuộc trò chuyện nào."}
+                            </p>
+                        )}
+                    </aside>
 
-                <section className="chats-main" aria-label="Nội dung chat">
-                    {selected ? (
-                        <>
+                    <section className="chats-main" aria-label="Nội dung chat">
+                        {selected ? (
                             <div className="inbox-chat-body">
                                 <ChatDetail key={JSON.stringify([selected.id, !!blockState])}
                                             blockState={blockState}
                                             conversationId={selected.id} name={selected.name}
                                             type={selected.type} online={selected.type === "direct" ? presence.get(selected.name) : undefined}
                                             onBack={() => setSelected(null)}
-                                            onCopyRoomName={selected.type === "group" ? () => void copyRoomName(selected.name) : undefined}
                                             onLeaveRoom={selected.type === "group" ? () => void leaveRoom() : undefined}
                                             canLeaveRoom={connected && !leaving}
                                             leavingRoom={leaving}
                                             onAudioCall={selected.type === "direct" ? () => videoCall.invite(selected.name, "audio") : undefined}
                                             onVideoCall={selected.type === "direct" ? () => videoCall.invite(selected.name) : undefined} />
                             </div>
-                        </>
-                    ) : <p className="inbox-placeholder">Chọn một cuộc trò chuyện để xem tin nhắn.</p>}
-                </section>
-            </main>}
+                        ) : <p className="inbox-placeholder">Chọn một cuộc trò chuyện để xem tin nhắn.</p>}
+                    </section>
+                </main>}
             </ConversationActions>
 
             <BottomNavigation
@@ -442,7 +436,7 @@ export default function ChatsPage() {
                     </div>
                     <label htmlFor="inbox-action-name">{fields.label}</label>
                     <input ref={actionInput} id="inbox-action-name" value={name} autoComplete="off" required
-                           maxLength={action === "direct" ? undefined : 40} disabled={submitting} onChange={event => {
+                           maxLength={40} disabled={submitting} onChange={event => {
                         setName(event.target.value);
                         setFormError("");
                     }} />
