@@ -3,11 +3,16 @@ import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
 import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord } from "../data/messageProtocol";
 
-export function createMessageId(): string {
-    return Array.from(
-        crypto.getRandomValues(new Uint8Array(16)),
-        byte => byte.toString(16).padStart(2, "0"),
-    ).join("");
+import { createMessageId } from "../data/messageProtocol";
+import { blockedSince } from "../data/blockedUsers";
+
+export { createMessageId };
+
+function sendChat(username: string, type: "people" | "room", to: string, mes: string) {
+    if (type === "people" && blockedSince(username, to)) {
+        throw new Error("Không thể gửi tin nhắn khi cuộc trò chuyện đang bị chặn.");
+    }
+    webSocketService.send("SEND_CHAT", { type, to, mes });
 }
 
 interface PendingRequest {
@@ -230,12 +235,7 @@ class MessageService {
         });
 
         await webSocketService.waitUntilConnected();
-
-        webSocketService.send("SEND_CHAT", {
-            type: chatType,
-            to,
-            mes: wireMes,
-        });
+        sendChat(myUsername, chatType, to, wireMes);
 
         return {
             id: -Date.now(),
@@ -259,7 +259,7 @@ class MessageService {
     async sendCallRecord(to: string, username: string, record: CallRecord): Promise<Message> {
         const mes = encodeMessage({ kind: "call", messageId: createMessageId(), ...record });
         await webSocketService.waitUntilConnected();
-        webSocketService.send("SEND_CHAT", { type: "people", to, mes });
+        sendChat(username, "people", to, mes);
         return {
             id: -Date.now(),
             name: username,
@@ -302,12 +302,7 @@ class MessageService {
         });
 
         await webSocketService.waitUntilConnected();
-
-        webSocketService.send("SEND_CHAT", {
-            type: chatType,
-            to,
-            mes: wireMes,
-        });
+        sendChat(myUsername, chatType, to, wireMes);
 
         return {
             id: -Date.now(),
@@ -341,12 +336,7 @@ class MessageService {
         });
 
         await webSocketService.waitUntilConnected();
-
-        webSocketService.send("SEND_CHAT", {
-            type: chatType,
-            to,
-            mes: wireMes,
-        });
+        sendChat(myUsername, chatType, to, wireMes);
 
         return {
             id: -Date.now(),
@@ -379,12 +369,7 @@ class MessageService {
         });
 
         await webSocketService.waitUntilConnected();
-
-        webSocketService.send("SEND_CHAT", {
-            type: chatType,
-            to,
-            mes: wireMes,
-        });
+        sendChat(myUsername, chatType, to, wireMes);
 
         return {
             id: -Date.now(),
@@ -448,7 +433,7 @@ class MessageService {
         packet: Parameters<typeof encodeMessage>[0],
     ): Message {
         const mes = encodeMessage(packet);
-        webSocketService.send("SEND_CHAT", { type: chatType, to, mes });
+        sendChat(username, chatType, to, mes);
 
         return {
             id: Date.now(),

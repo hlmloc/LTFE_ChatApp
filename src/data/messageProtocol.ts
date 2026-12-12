@@ -2,6 +2,13 @@ import type { Message } from "../types/message";
 
 const PREFIX = "LTFE_CHAT_V1:";
 
+export function createMessageId(): string {
+    return Array.from(
+        crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, "0"),
+    ).join("");
+}
+
 export type ReplyTarget = {
     author: string;
     text: string;
@@ -67,7 +74,15 @@ export type SettingPacket = {
     }
 );
 
+export type BlockPacket = {
+    kind: "block";
+    eventId: string;
+    blocked: boolean;
+    version: number;
+};
+
 type Packet =
+    | BlockPacket
     | SettingPacket
     | ({ kind: "call"; messageId: string } & CallRecord)
     | {
@@ -117,6 +132,13 @@ export function decodeMessage(mes: string): Packet | null {
 
     try {
         const packet = JSON.parse(mes.slice(PREFIX.length));
+
+        if (packet?.kind === "block") {
+            if (typeof packet.eventId !== "string" || !packet.eventId || packet.eventId.length > 80 ||
+                typeof packet.blocked !== "boolean" || !Number.isSafeInteger(packet.version) ||
+                packet.version <= 0) return null;
+            return packet;
+        }
 
         if (packet?.kind === "setting") {
             if (
@@ -301,7 +323,7 @@ export function resolveMessages(records: Message[]): DisplayMessage[] {
             continue;
         }
 
-        if (packet.kind === "setting") continue;
+        if (packet.kind === "setting" || packet.kind === "block") continue;
 
         if (packet.kind === "seen") {
             if (record.type === 0) receipts.add(JSON.stringify([record.to, record.name, packet.targetId]));

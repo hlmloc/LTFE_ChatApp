@@ -6,6 +6,7 @@ type ChatHeaderProps = {
     isGroup: boolean;
     onBack?: () => void;
     online?: boolean;
+    blocked?: boolean;
     searchOpen: boolean;
     onSearchToggle: () => void;
     onAudioCall?: () => void;
@@ -19,6 +20,7 @@ export default function ChatHeader({
                                        isGroup,
                                        onBack,
                                        online,
+                                       blocked = false,
                                        searchOpen,
                                        onSearchToggle,
                                        onAudioCall,
@@ -43,67 +45,71 @@ export default function ChatHeader({
                     aria-hidden="true"
                 >
                     {isGroup ? <Palette size={24} /> : name?.slice(0, 2).toUpperCase()}
-                    {!isGroup && online === true && <span className="header-avatar__online" />}
+                    {!blocked && !isGroup && online === true && <span className="header-avatar__online" />}
                 </span>
 
                 <div className="header-user-info">
                     <span className="user-name">
                         {name ?? "Cuộc trò chuyện"}
                     </span>
-                    {online !== undefined && (
+                    {blocked ? (
+                        <span className="user-status">Đã chặn</span>
+                    ) : online !== undefined && (
                         <span className="user-status">{online ? "Đang trực tuyến" : "Ngoại tuyến"}</span>
                     )}
                 </div>
             </div>
 
-            <div className="header-right">
-                <button
-                    type="button"
-                    className={`btn-header-icon${searchOpen ? " btn-header-icon--active" : ""}`}
-                    aria-label="Tìm kiếm tin nhắn"
-                    title="Tìm kiếm tin nhắn"
-                    aria-expanded={searchOpen}
-                    onClick={onSearchToggle}
-                >
-                    <Search size={22} />
-                </button>
-                <button
-                    type="button"
-                    className="btn-header-icon"
-                    aria-label="Gọi thoại"
-                    title={onAudioCall ? "Gọi thoại" : "Chỉ hỗ trợ gọi thoại cá nhân"}
-                    aria-haspopup="dialog"
-                    disabled={!onAudioCall}
-                    onClick={onAudioCall}
-                >
-                    <Phone size={22} />
-                </button>
-
-                <button
-                    type="button"
-                    className="btn-header-icon"
-                    aria-label="Gọi video"
-                    title={onVideoCall ? "Gọi video" : "Chỉ hỗ trợ gọi video cá nhân"}
-                    aria-haspopup="dialog"
-                    disabled={!onVideoCall}
-                    onClick={onVideoCall}
-                >
-                    <Video size={24} />
-                </button>
-
-                {onInfoToggle && (
+            {!blocked && (
+                <div className="header-right">
                     <button
                         type="button"
-                        className={`btn-header-icon${infoOpen ? " btn-header-icon--active" : ""}`}
-                        aria-label="Thông tin đoạn chat"
-                        title="Thông tin đoạn chat"
-                        aria-pressed={infoOpen}
-                        onClick={onInfoToggle}
+                        className={`btn-header-icon${searchOpen ? " btn-header-icon--active" : ""}`}
+                        aria-label="Tìm kiếm tin nhắn"
+                        title="Tìm kiếm tin nhắn"
+                        aria-expanded={searchOpen}
+                        onClick={onSearchToggle}
                     >
-                        <Info size={22} />
+                        <Search size={22} />
                     </button>
-                )}
-            </div>
+                    <button
+                        type="button"
+                        className="btn-header-icon"
+                        aria-label="Gọi thoại"
+                        title={onAudioCall ? "Gọi thoại" : "Chỉ hỗ trợ gọi thoại cá nhân"}
+                        aria-haspopup="dialog"
+                        disabled={!onAudioCall}
+                        onClick={onAudioCall}
+                    >
+                        <Phone size={22} />
+                    </button>
+
+                    <button
+                        type="button"
+                        className="btn-header-icon"
+                        aria-label="Gọi video"
+                        title={onVideoCall ? "Gọi video" : "Chỉ hỗ trợ gọi video cá nhân"}
+                        aria-haspopup="dialog"
+                        disabled={!onVideoCall}
+                        onClick={onVideoCall}
+                    >
+                        <Video size={24} />
+                    </button>
+
+                    {onInfoToggle && (
+                        <button
+                            type="button"
+                            className={`btn-header-icon${infoOpen ? " btn-header-icon--active" : ""}`}
+                            aria-label="Thông tin đoạn chat"
+                            title="Thông tin đoạn chat"
+                            aria-pressed={infoOpen}
+                            onClick={onInfoToggle}
+                        >
+                            <Info size={22} />
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

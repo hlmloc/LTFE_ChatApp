@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { decodeMessage } from "../data/messageProtocol";
+import { blockedSince } from "../data/blockedUsers";
+import { onHistoryCleared } from "../data/localHistory";
 import { webSocketService } from "../services/WebSocketService";
 
 function createUnreadStore(username: string | null) {
@@ -80,6 +82,7 @@ export function useUnreadCounts(
         }
 
         markOpenChatRead();
+        const stop = onHistoryCleared(username, store.markRead);
         window.addEventListener("focus", markOpenChatRead);
         document.addEventListener("visibilitychange", markOpenChatRead);
 
@@ -99,10 +102,11 @@ export function useUnreadCounts(
                     msg.name === username
                 ) return;
 
-                if (msg.type === 0 && msg.to !== username) return;
+                if (msg.type === 0 && (msg.to !== username || blockedSince(username, msg.name))) return;
 
                 const packet = decodeMessage(msg.mes);
                 if (
+                    packet?.kind === "block" ||
                     packet?.kind === "setting" ||
                     packet?.kind === "seen" ||
                     packet?.kind === "edit" ||
@@ -133,6 +137,7 @@ export function useUnreadCounts(
 
         return () => {
             unsubscribe?.();
+            stop();
             window.removeEventListener("focus", markOpenChatRead);
             document.removeEventListener("visibilitychange", markOpenChatRead);
         };

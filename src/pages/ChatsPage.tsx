@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, LogIn, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
+import { useBlockedUsers } from "../data/blockedUsers";
 
 import BottomNavigation from "../components/chat/BottomNavigation";
 import ChatSearchBar from "../components/chat/ChatSearchBar";
@@ -101,6 +102,8 @@ export default function ChatsPage() {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<ChatFilter>("all");
     const [selected, setSelected] = useState<SelectedChat | null>(null);
+    const blockedUsers = useBlockedUsers(username);
+    const blockState = selected?.type === "direct" ? blockedUsers.get(selected.name) : undefined;
     const unreadCounts = useUnreadCounts(username, connected, selected?.id ?? null);
     const [notice, setNotice] = useState("");
     const videoCall = useVideoCall(username, (peer, record) => {
@@ -159,6 +162,10 @@ export default function ChatsPage() {
         else if (!chats.has(id)) chats.set(id, { name: roomName, type: 1, actionTime: "" });
     }
     const previews = useConversationPreviews(username, connected, list.items);
+    for (const name of blockedUsers.keys()) {
+        const id = `0:${name}`;
+        if (!chats.has(id)) chats.set(id, { name, type: 0, actionTime: "" });
+    }
 
     for (const id of previews.keys()) {
         if (chats.has(id)) continue;
@@ -172,25 +179,28 @@ export default function ChatsPage() {
     }
 
     const peers = Array.from(chats.values())
-        .filter(item => item.type === 0)
+        .filter(item => item.type === 0 && !blockedUsers.has(item.name))
         .map(item => item.name)
         .sort();
 
-    if (selected?.type === "direct") {
+    if (selected?.type === "direct" && !blockState) {
         peers.unshift(selected.name);
     }
 
     const presence = useOnlinePresence(connected ? username : null, peers);
 
-    const all = Array.from(chats, ([id, item]) =>
-        toConversation(
+    const all = Array.from(chats, ([id, item]) => {
+        const hidden = item.type === 0 ? blockedUsers.get(item.name) : undefined;
+        const conversation = toConversation(
             item,
-            previews.get(id),
-            unreadCounts.get(id) ?? 0,
+            hidden ? undefined : previews.get(id),
+            hidden ? 0 : unreadCounts.get(id) ?? 0,
             selected?.id === id,
-            item.type === 0 && presence.get(item.name) === true
-        )
-    ).sort((a, b) =>
+            !hidden && item.type === 0 && presence.get(item.name) === true
+        );
+        if (hidden) conversation.preview = hidden.blockedByMe ? "Bạn đã chặn người này" : "Người này đã chặn bạn";
+        return conversation;
+    }).sort((a, b) =>
         (previews.get(b.id)?.order ?? 0) - (previews.get(a.id)?.order ?? 0)
     );
     const directCount = all.filter(chat => chat.type === "direct").length;
@@ -343,7 +353,9 @@ export default function ChatsPage() {
                                 </div>
                             )}
                             <div className="inbox-chat-body">
-                                <ChatDetail key={selected.id} conversationId={selected.id} name={selected.name}
+                                <ChatDetail key={JSON.stringify([selected.id, !!blockState])}
+                                            blockState={blockState}
+                                            conversationId={selected.id} name={selected.name}
                                             type={selected.type} online={selected.type === "direct" ? presence.get(selected.name) : undefined}
                                             onBack={() => setSelected(null)}
                                             onAudioCall={selected.type === "direct" ? () => videoCall.invite(selected.name, "audio") : undefined}

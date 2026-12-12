@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
     ArrowLeft,
+    Ban,
     ChevronDown,
     ChevronRight,
     ExternalLink,
@@ -59,6 +60,7 @@ type ChatInfoSidebarProps = {
     onPinToggle?: (pinned: boolean) => void;
     onOpenTheme?: () => void;
     onOpenNickname?: () => void;
+    onBlockMessages?: () => void;
     members?: SidebarMemberItem[];
     onAddMember?: () => void;
     mediaItems?: SidebarMediaItem[];
@@ -80,6 +82,7 @@ export default function ChatInfoSidebar({
                                             onPinToggle,
                                             onOpenTheme,
                                             onOpenNickname,
+                                            onBlockMessages,
                                             members = [],
                                             onAddMember,
                                             mediaItems = [],
@@ -675,6 +678,18 @@ export default function ChatInfoSidebar({
 
                         {openSections.privacy && (
                             <div className="chat-info-block__body">
+                                {onBlockMessages && (
+                                    <button
+                                        type="button"
+                                        className="chat-info-row chat-info-row--danger"
+                                        onClick={onBlockMessages}
+                                    >
+                                        <span className="chat-info-row__icon">
+                                            <Ban size={16} aria-hidden="true" />
+                                        </span>
+                                        <span className="chat-info-row__text">Chặn tin nhắn</span>
+                                    </button>
+                                )}
                                 {!confirmDelete ? (
                                     <button
                                         type="button"
@@ -688,11 +703,11 @@ export default function ChatInfoSidebar({
                                     </button>
                                 ) : (
                                     <div className="chat-info-confirm-box">
-                                        <p>Xóa toàn bộ lịch sử trò chuyện với <strong>{name}</strong>?</p>
+                                        <p>Xóa tất cả tin nhắn ở phía bạn?</p>
                                         <div className="chat-info-confirm-box__btns">
                                             <button
                                                 type="button"
-                                                className="chat-info-btn chat-info-btn--ghost"
+                                                className="chat-info-btn"
                                                 onClick={() => setConfirmDelete(false)}
                                             >
                                                 Hủy
@@ -705,7 +720,7 @@ export default function ChatInfoSidebar({
                                                     onDeleteConversation?.();
                                                 }}
                                             >
-                                                Xác nhận xóa
+                                                Xóa
                                             </button>
                                         </div>
                                     </div>
