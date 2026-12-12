@@ -30,7 +30,15 @@
     cursor: pointer;
 }
 .friends button:hover { background: var(--chat-soft); }
-.friends nav button { background: transparent; min-height: 50px; font-size: 15px; font-weight: 500; gap: 13px; }
+.friends nav button {
+    background: transparent;
+    min-height: 50px;
+    font-size: 15px;
+    font-weight: 500;
+    gap: 13px;
+    text-align: left;
+}
+.friends nav button svg { flex-shrink: 0; }
 .friends nav button:hover { background: var(--inbox-soft); }
 .friends nav button[aria-pressed=true], .friends .chat { color: var(--inbox-accent); background: var(--tint); font-weight: 650; }
 .friends .primary { background: #4939bd; color: white; }
@@ -61,6 +69,11 @@
     text-align: center;
 }
 .bottom-navigation .friend-count { position: absolute; right: 0; top: -4px; }
+
+.friends .friend-avatar--group {
+    background: light-dark(#edeaff, var(--chat-soft));
+    color: light-dark(#4939bd, var(--chat-primary));
+}
 
 @media (max-width: 760px) {
     .friends { margin: 0; height: calc(100% - 56px); display: flex; flex-direction: column; }
