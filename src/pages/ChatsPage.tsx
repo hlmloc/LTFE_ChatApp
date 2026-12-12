@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, LogIn, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
+import { LogIn, MessageCircle, RefreshCw, SquarePen, UsersRound, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useBlockedUsers } from "../data/blockedUsers";
 
@@ -342,22 +342,16 @@ export default function ChatsPage() {
                 <section className="chats-main" aria-label="Nội dung chat">
                     {selected ? (
                         <>
-                            {selected.type === "group" && (
-                                <div className="inbox-room-actions">
-                                    <button type="button" onClick={() => void copyRoomName(selected.name)}>
-                                        <Copy size={15} aria-hidden="true" /> Sao chép tên phòng
-                                    </button>
-                                    <button type="button" disabled={leaving || !connected} onClick={leaveRoom}>
-                                        {leaving ? "Đang rời phòng..." : "Rời phòng"}
-                                    </button>
-                                </div>
-                            )}
                             <div className="inbox-chat-body">
                                 <ChatDetail key={JSON.stringify([selected.id, !!blockState])}
                                             blockState={blockState}
                                             conversationId={selected.id} name={selected.name}
                                             type={selected.type} online={selected.type === "direct" ? presence.get(selected.name) : undefined}
                                             onBack={() => setSelected(null)}
+                                            onCopyRoomName={selected.type === "group" ? () => void copyRoomName(selected.name) : undefined}
+                                            onLeaveRoom={selected.type === "group" ? () => void leaveRoom() : undefined}
+                                            canLeaveRoom={connected && !leaving}
+                                            leavingRoom={leaving}
                                             onAudioCall={selected.type === "direct" ? () => videoCall.invite(selected.name, "audio") : undefined}
                                             onVideoCall={selected.type === "direct" ? () => videoCall.invite(selected.name) : undefined} />
                             </div>

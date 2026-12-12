@@ -1,4 +1,5 @@
 import { webSocketService } from "./WebSocketService";
+import { readRoomMembers, type RoomMember } from "./RoomService";
 import type { ChatResponse } from "./WebSocketService";
 import type { Message } from "../types/message";
 import { encodeMessage, type ReplyTarget , type ImageAttachment, type VoiceAttachment, type FileAttachment, type CallRecord } from "../data/messageProtocol";
@@ -60,12 +61,12 @@ class MessageService {
 
     private roomQueues = new Map<string, Promise<Message[]>>();
 
-    getRoomChatMessages(name: string, page = 1): Promise<Message[]> {
+    getRoomChatMessages(name: string, page = 1, onMembers?: (members: RoomMember[]) => void): Promise<Message[]> {
         const previous = this.roomQueues.get(name);
 
         const request = previous
-            ? previous.catch(() => []).then(() => this.fetchRoomPage(name, page))
-            : this.fetchRoomPage(name, page);
+            ? previous.catch(() => []).then(() => this.fetchRoomPage(name, page, onMembers))
+            : this.fetchRoomPage(name, page, onMembers);
 
         this.roomQueues.set(name, request);
 
@@ -83,6 +84,7 @@ class MessageService {
         name: string,
         type: "direct" | "group",
         isActive: () => boolean,
+        onRoomMembers?: (members: RoomMember[]) => void,
     ): Promise<Message[]> {
         const newestFirst: Message[] = [];
         const ids = new Set<number>();
@@ -91,7 +93,7 @@ class MessageService {
         for (let page = 1; isActive(); page++) {
             const rows = type === "direct"
                 ? await this.getPeopleChatMessages(name, page)
-                : await this.getRoomChatMessages(name, page);
+                : await this.getRoomChatMessages(name, page, page === 1 ? onRoomMembers : undefined);
 
             if (!isActive() || rows.length === 0) break;
 
@@ -119,7 +121,8 @@ class MessageService {
 
     private fetchRoomPage(
         name: string,
-        page: number = 1
+        page: number = 1,
+        onMembers?: (members: RoomMember[]) => void,
     ): Promise<Message[]> {
         return new Promise((resolve, reject) => {
             let finished = false;
@@ -186,6 +189,10 @@ class MessageService {
                         );
                         return;
                     }
+
+                    const users = "userList" in data ? data.userList : "user" in data ? data.user : undefined;
+                    const members = readRoomMembers(users, "own" in data ? data.own : undefined);
+                    if (page === 1 && members) onMembers?.(members);
 
                     finish(messages as Message[]);
                 }

@@ -1,14 +1,28 @@
-
 import { webSocketService } from "./WebSocketService";
 
 export type CreatedRoom = {
     name: string;
 };
 
+export type RoomMember = { id: string; name: string; role?: "admin" | "member" };
+
+export function readRoomMembers(value: unknown, owner?: unknown): RoomMember[] | null {
+    if (!Array.isArray(value) || !value.every(member =>
+        member && typeof member === "object" &&
+        (typeof member.id === "string" || Number.isSafeInteger(member.id)) &&
+        typeof member.name === "string" && member.name.trim()
+    )) return null;
+    return value.map(member => ({
+        id: String(member.id),
+        name: member.name,
+        role: typeof owner === "string" && member.name === owner ? "admin" : "member",
+    }));
+}
+
 class RoomService {
     private creating = false;
     private changingRoom = false;
-    private joiningRooms = new Map<string, Promise<void>>();
+    private joiningRooms = new Map<string, Promise<RoomMember[] | null>>();
 
     async createRoom(name: string): Promise<CreatedRoom> {
         const roomName = name.trim();
@@ -87,7 +101,7 @@ class RoomService {
         }
     }
 
-    async joinRoom(name: string): Promise<void> {
+    async joinRoom(name: string): Promise<RoomMember[] | null> {
         const roomName = name.trim();
 
         const existingRequest = this.joiningRooms.get(roomName);
@@ -110,7 +124,7 @@ class RoomService {
         await this.changeRoom("OUT_ROOM", name);
     }
 
-    private async changeRoom(event: "JOIN_ROOM" | "OUT_ROOM", name: string): Promise<void> {
+    private async changeRoom(event: "JOIN_ROOM" | "OUT_ROOM", name: string): Promise<RoomMember[] | null> {
         const roomName = name.trim();
 
         if (!roomName) throw new Error("Vui lòng nhập tên phòng");
@@ -121,7 +135,7 @@ class RoomService {
         try {
             await webSocketService.waitUntilConnected();
 
-            await new Promise<void>((resolve, reject) => {
+            return await new Promise<RoomMember[] | null>((resolve, reject) => {
                 let finished = false;
                 const unsubscribers: Array<() => void> = [];
 
@@ -129,14 +143,14 @@ class RoomService {
                     finish(new Error("Server không phản hồi yêu cầu"));
                 }, 10000);
 
-                function finish(error?: Error) {
+                function finish(error?: Error, members: RoomMember[] | null = null) {
                     if (finished) return;
                     finished = true;
                     window.clearTimeout(timeout);
                     unsubscribers.forEach(unsubscribe => unsubscribe());
 
                     if (error) reject(error);
-                    else resolve();
+                    else resolve(members);
                 }
 
                 unsubscribers.push(webSocketService.subscribe(event, response => {
@@ -155,6 +169,9 @@ class RoomService {
                         }
 
                         if (data.name.trim() !== roomName) return;
+                        const users = "userList" in data ? data.userList : "user" in data ? data.user : undefined;
+                        finish(undefined, readRoomMembers(users, "own" in data ? data.own : undefined));
+                        return;
                     }
 
                     finish();
