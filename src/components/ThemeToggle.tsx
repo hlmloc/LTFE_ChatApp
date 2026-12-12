@@ -30,12 +30,27 @@ function subscribe(listener: () => void) {
     return () => { listeners.delete(listener); };
 }
 
-export default function ThemeToggle() {
+export default function ThemeToggle({ sidebar = false }: { sidebar?: boolean }) {
     const dark = useSyncExternalStore(subscribe, currentTheme) === "dark";
     const label = dark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
-    return <button type="button" className="theme-toggle" aria-label={label} title={label} onClick={() => {
+    const Icon = dark ? Sun : Moon;
+
+    function toggleTheme() {
         preference = dark ? "light" : "dark";
         try { localStorage.setItem(key, preference); } catch { /* Keep the choice for this page. */ }
         applyTheme();
-    }}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button>;
+    }
+
+    return (
+        <button
+            type="button"
+            className={sidebar ? "bottom-navigation__item" : "theme-toggle"}
+            aria-label={label}
+            title={label}
+            onClick={toggleTheme}
+        >
+            <Icon size={sidebar ? 22 : 20} aria-hidden="true" />
+            {sidebar && <span>{dark ? "Sáng" : "Tối"}</span>}
+        </button>
+    );
 }
